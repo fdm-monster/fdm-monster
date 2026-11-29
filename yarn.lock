@@ -325,7 +325,7 @@ __metadata:
     typeorm: "npm:0.3.31"
     typescript: "npm:7.0.2"
     vite-plus: "npm:1.6.0"
-    ws: "npm:8.23.0"
+    ws: "npm:8.23.1"
     zod: "npm:3.25.76"
   languageName: unknown
   linkType: soft
@@ -400,7 +400,7 @@ __metadata:
     vitest: "npm:5.1.0"
     winston: "npm:3.19.0"
     winston-loki: "npm:6.1.7"
-    ws: "npm:8.23.0"
+    ws: "npm:8.23.1"
     zod: "npm:3.25.76"
   dependenciesMeta:
     better-sqlite3:
@@ -7483,7 +7483,22 @@ __metadata:
   languageName: node
   linkType: hard
 
-"ws@npm:8.23.0, ws@npm:^8.18.3, ws@npm:^8.22.0":
+"ws@npm:8.23.1":
+  version: 8.23.1
+  resolution: "ws@npm:8.23.1"
+  peerDependencies:
+    bufferutil: ^4.0.1
+    utf-8-validate: ">=5.0.2"
+  peerDependenciesMeta:
+    bufferutil:
+      optional: true
+    utf-8-validate:
+      optional: true
+  checksum: 10c0/32af99bf5f81d55a76446de997d4335e4a2597f2d70ed6e1955fad2df397f48ed076ccc26595980890b71da68e72bfa87f7a99f7a8d2e8f65f2a998ea32b8c68
+  languageName: node
+  linkType: hard
+
+"ws@npm:^8.18.3, ws@npm:^8.22.0":
   version: 8.23.0
   resolution: "ws@npm:8.23.0"
   peerDependencies:
