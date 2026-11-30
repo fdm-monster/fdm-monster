@@ -46,8 +46,15 @@ export function decodeQOI(buffer: Buffer): QOIDecoded {
     throw new Error(`Invalid QOI channels: ${channels}`);
   }
 
-  // Allocate output buffer
+  // The header is untrusted (it comes from an uploaded .bgcode file). Every QOI chunk
+  // encodes at most 62 pixels per byte (a run), so a header claiming more pixels than that
+  // cannot be backed by the data. Reject it before allocating width * height * 4 bytes.
   const pixelCount = width * height;
+  if (pixelCount > (buffer.length - 14) * 62) {
+    throw new Error(`Invalid QOI file: ${width}x${height} exceeds what ${buffer.length} bytes can encode`);
+  }
+
+  // Allocate output buffer
   const outputSize = pixelCount * 4; // Always output RGBA
   const output = Buffer.alloc(outputSize);
 
