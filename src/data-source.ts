@@ -28,6 +28,7 @@ import { RenameGroupToTag1767432108916 } from "@/migrations/1767432108916-Rename
 import { AddPrintJob1767451444137 } from "@/migrations/1767451444137-AddPrintJob";
 import { AddPrinterMaintenanceLog1767909428129 } from "@/migrations/1767909428129-AddPrinterMaintenanceLog";
 import { AddApiKey1778446203015 } from "@/migrations/1778446203015-AddApiKey";
+import { AddUserLanguage1796860800000 } from "@/migrations/1796860800000-AddUserLanguage";
 
 const databaseFilePath = getDatabaseFilePath();
 
@@ -70,6 +71,7 @@ export const AppDataSource = new DataSource({
     AddPrintJob1767451444137,
     AddPrinterMaintenanceLog1767909428129,
     AddApiKey1778446203015,
+    AddUserLanguage1796860800000,
   ],
   subscribers: [],
 });

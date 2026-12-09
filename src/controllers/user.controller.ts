@@ -20,6 +20,7 @@ import {
   isVerifiedSchema,
   registerUserWithRolesSchema,
   setUserRolesSchema,
+  userLanguageSchema,
   usernameSchema,
 } from "@/controllers/validation/user-controller.validation";
 import { ParamId } from "@/middleware/param-converter.middleware";
@@ -90,6 +91,22 @@ export class UserController {
     }
 
     const user = await this.userService.getUser(req.user?.id);
+    res.send(this.userService.toDto(user));
+  }
+
+  /**
+   * Set the UI language of the logged in user (any role, own profile only)
+   * POST /api/v2/user/profile/language { language: "es" | null }
+   */
+  @POST()
+  @route("/profile/language")
+  async setProfileLanguage(req: Request, res: Response) {
+    if (!req.user?.id || req.user?.isApiKey) {
+      throw new BadRequestException("Only a logged in user can change its language");
+    }
+
+    const { language } = await validateMiddleware(req, userLanguageSchema);
+    const user = await this.userService.setLanguageById(req.user.id, language);
     res.send(this.userService.toDto(user));
   }
 
