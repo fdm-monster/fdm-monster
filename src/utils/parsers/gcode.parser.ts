@@ -4,6 +4,7 @@ import { createReadStream } from "node:fs";
 import { GCodeMetadata } from "@/entities/print-job.entity";
 import { convertQoiToPng } from "../bgcode/bgcode-thumbnail.parser";
 import { ParsedThumbnail } from "./parser.types";
+import { extractFilamentColors } from "./filament-colors.util";
 
 interface GCodeParseResult {
   raw: {
@@ -50,6 +51,7 @@ export class GCodeParser {
       nozzleTemperature: this.parseFloat(metadata.temperature || metadata.first_layer_temperature),
       fillDensity: metadata.fill_density || null,
       filamentType: metadata.filament_type || null,
+      filamentColors: extractFilamentColors(metadata, metadata.generated_by),
       printerModel: metadata.printer_model || metadata.printer_name || null,
       slicerVersion: metadata.generated_by || metadata.slicer_version || null,
       maxLayerZ: this.parseFloat(metadata.max_layer_z),
