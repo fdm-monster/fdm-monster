@@ -14,7 +14,7 @@ import {
   buildDirectoryTree,
   createVirtualDirectory,
   deleteVirtualDirectory,
-  listVirtualDirectories
+  listVirtualDirectories,
 } from "./virtual-directory.utils";
 
 export interface IFileStorageService {
@@ -52,10 +52,15 @@ export interface IFileStorageService {
   >;
   getThumbnail(fileStorageId: string, index: number): Promise<Buffer | null>;
   listThumbnails(fileStorageId: string): Promise<string[]>;
-  updateFileMetadata(fileStorageId: string, updates: {fileName?: string; path?: string; metadata?: any}): Promise<void>;
-  batchUpdateFileMetadata(updates: Array<{fileStorageId: string; fileName?: string; path?: string; metadata?: any}>): Promise<{success: Array<{fileStorageId: string}>; failed: Array<{fileStorageId: string; error: string}>}>;
+  updateFileMetadata(
+    fileStorageId: string,
+    updates: { fileName?: string; path?: string; metadata?: any },
+  ): Promise<void>;
+  batchUpdateFileMetadata(
+    updates: Array<{ fileStorageId: string; fileName?: string; path?: string; metadata?: any }>,
+  ): Promise<{ success: Array<{ fileStorageId: string }>; failed: Array<{ fileStorageId: string; error: string }> }>;
   createVirtualDirectory(virtualPath: string): Promise<Array<{ path: string; markerId: string }>>;
-  listVirtualDirectories(): Promise<Array<{markerId: string; path: string; createdAt: string}>>;
+  listVirtualDirectories(): Promise<Array<{ markerId: string; path: string; createdAt: string }>>;
   deleteVirtualDirectory(markerId: string): Promise<boolean>;
   getDirectoryTree(): Promise<any>;
 }
@@ -464,10 +469,10 @@ export class FileStorageService implements IFileStorageService {
           const stats = await stat(filePath);
 
           const metadata = await this.loadMetadata(fileId);
-          if (metadata?.type === 'directory') {
+          if (metadata?.type === "directory") {
             continue;
           }
-          
+
           const thumbnails = await this.listThumbnails(fileId);
 
           files.push({
@@ -524,7 +529,10 @@ export class FileStorageService implements IFileStorageService {
     }
   }
 
-  async updateFileMetadata(fileStorageId: string, updates: {fileName?: string; path?: string; metadata?: any}): Promise<void> {
+  async updateFileMetadata(
+    fileStorageId: string,
+    updates: { fileName?: string; path?: string; metadata?: any },
+  ): Promise<void> {
     const filePath = await this.findFilePath(fileStorageId);
     if (!filePath) {
       throw new Error(`File ${fileStorageId} not found`);
@@ -554,13 +562,15 @@ export class FileStorageService implements IFileStorageService {
     this.logger.log(`Updated metadata for ${fileStorageId}`);
   }
 
-  async batchUpdateFileMetadata(updates: Array<{fileStorageId: string; fileName?: string; path?: string; metadata?: any}>): Promise<{
-    success: Array<{fileStorageId: string}>;
-    failed: Array<{fileStorageId: string; error: string}>;
+  async batchUpdateFileMetadata(
+    updates: Array<{ fileStorageId: string; fileName?: string; path?: string; metadata?: any }>,
+  ): Promise<{
+    success: Array<{ fileStorageId: string }>;
+    failed: Array<{ fileStorageId: string; error: string }>;
   }> {
     const results = {
-      success: [] as Array<{fileStorageId: string}>,
-      failed: [] as Array<{fileStorageId: string; error: string}>,
+      success: [] as Array<{ fileStorageId: string }>,
+      failed: [] as Array<{ fileStorageId: string; error: string }>,
     };
 
     for (const update of updates) {
@@ -585,16 +595,15 @@ export class FileStorageService implements IFileStorageService {
     return results;
   }
 
-
   async createVirtualDirectory(virtualPath: string): Promise<Array<{ path: string; markerId: string }>> {
     const createdMarkers = await createVirtualDirectory(this.storageBasePath, virtualPath);
     this.logger.log(`Created virtual directory: ${virtualPath} (${createdMarkers.length} markers created)`);
     return createdMarkers;
   }
 
-  async listVirtualDirectories(): Promise<Array<{markerId: string; path: string; createdAt: string}>> {
+  async listVirtualDirectories(): Promise<Array<{ markerId: string; path: string; createdAt: string }>> {
     const markers = await listVirtualDirectories(this.storageBasePath);
-    return markers.map(m => ({
+    return markers.map((m) => ({
       markerId: m._fileStorageId,
       path: m.path,
       createdAt: m.createdAt,

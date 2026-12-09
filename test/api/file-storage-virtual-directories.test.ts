@@ -96,12 +96,8 @@ describe("Virtual Directory API", () => {
       expect(Array.isArray(response.body.directories)).toBe(true);
       expect(response.body.count).toBeGreaterThanOrEqual(2);
 
-      const bobDir = response.body.directories.find(
-        (d: any) => d.path === "family/bob"
-      );
-      const jillDir = response.body.directories.find(
-        (d: any) => d.path === "family/jill"
-      );
+      const bobDir = response.body.directories.find((d: any) => d.path === "family/bob");
+      const jillDir = response.body.directories.find((d: any) => d.path === "family/jill");
 
       expect(bobDir).toBeDefined();
       expect(bobDir.markerId).toBe(bobMarkerId);
@@ -125,19 +121,15 @@ describe("Virtual Directory API", () => {
 
       // Find family folder
       const familyFolder = response.body.tree.children.find(
-        (node: any) => node.name === "family" && node.type === "directory"
+        (node: any) => node.name === "family" && node.type === "directory",
       );
 
       expect(familyFolder).toBeDefined();
       expect(familyFolder.children).toBeDefined();
 
       // Check for bob and jill subdirectories
-      const bobFolder = familyFolder.children.find(
-        (node: any) => node.name === "bob" && node.type === "directory"
-      );
-      const jillFolder = familyFolder.children.find(
-        (node: any) => node.name === "jill" && node.type === "directory"
-      );
+      const bobFolder = familyFolder.children.find((node: any) => node.name === "bob" && node.type === "directory");
+      const jillFolder = familyFolder.children.find((node: any) => node.name === "jill" && node.type === "directory");
 
       expect(bobFolder).toBeDefined();
       expect(bobFolder.path).toBe("family/bob");
@@ -153,9 +145,7 @@ describe("Virtual Directory API", () => {
 
   describe("DELETE /virtual-directories/:markerId", () => {
     it("should delete bob's virtual directory", async () => {
-      const response = await request.delete(
-        `${virtualDirRoute}/${bobMarkerId}`
-      );
+      const response = await request.delete(`${virtualDirRoute}/${bobMarkerId}`);
 
       expectOkResponse(response);
       expect(response.body.message).toBe("Virtual directory deleted");
@@ -163,9 +153,7 @@ describe("Virtual Directory API", () => {
     });
 
     it("should delete jill's virtual directory", async () => {
-      const response = await request.delete(
-        `${virtualDirRoute}/${jillMarkerId}`
-      );
+      const response = await request.delete(`${virtualDirRoute}/${jillMarkerId}`);
 
       expectOkResponse(response);
       expect(response.body.message).toBe("Virtual directory deleted");
@@ -173,9 +161,7 @@ describe("Virtual Directory API", () => {
     });
 
     it("should return 404 for non-existent directory", async () => {
-      const response = await request.delete(
-        `${virtualDirRoute}/non-existent-id-123`
-      );
+      const response = await request.delete(`${virtualDirRoute}/non-existent-id-123`);
 
       expect(response.status).toBe(404);
       expect(response.body.error).toBe("Virtual directory not found");
@@ -188,12 +174,8 @@ describe("Virtual Directory API", () => {
 
       expectOkResponse(response);
 
-      const bobDir = response.body.directories.find(
-        (d: any) => d.path === "family/bob"
-      );
-      const jillDir = response.body.directories.find(
-        (d: any) => d.path === "family/jill"
-      );
+      const bobDir = response.body.directories.find((d: any) => d.path === "family/bob");
+      const jillDir = response.body.directories.find((d: any) => d.path === "family/jill");
 
       expect(bobDir).toBeUndefined();
       expect(jillDir).toBeUndefined();

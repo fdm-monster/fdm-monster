@@ -12,7 +12,10 @@ import { BadRequestException } from "@/exceptions/runtime.exceptions";
 import { copyFileSync, existsSync, unlinkSync } from "node:fs";
 import { extname } from "node:path";
 import { validateInput } from "@/handlers/validators";
-import { updateFileMetadataSchema, batchUpdateFileMetadataSchema } from "./validation/file-storage-controller.validation";
+import {
+  updateFileMetadataSchema,
+  batchUpdateFileMetadataSchema,
+} from "./validation/file-storage-controller.validation";
 
 @route(AppConstants.apiRoute + "/file-storage")
 @before([authenticate(), authorizeRoles([ROLES.ADMIN, ROLES.OPERATOR])])
@@ -105,7 +108,7 @@ export class FileStorageController {
         message: "Virtual directory created",
         markerId: leafMarker.markerId,
         path: virtualPath,
-        createdMarkers
+        createdMarkers,
       });
     } catch (error) {
       this.logger.error(`Failed to create virtual directory: ${error}`);

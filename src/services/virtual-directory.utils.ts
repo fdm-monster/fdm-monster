@@ -11,19 +11,19 @@ export interface VirtualDirectoryMarker {
 
 export async function createVirtualDirectory(
   basePath: string,
-  virtualPath: string
+  virtualPath: string,
 ): Promise<Array<{ path: string; markerId: string }>> {
-  const segments = virtualPath.split("/").filter(s => s.length > 0);
+  const segments = virtualPath.split("/").filter((s) => s.length > 0);
   const createdMarkers: Array<{ path: string; markerId: string }> = [];
 
   const existingMarkers = await listVirtualDirectories(basePath);
-  const existingPaths = new Set(existingMarkers.map(m => m.path));
+  const existingPaths = new Set(existingMarkers.map((m) => m.path));
 
   for (let i = 0; i < segments.length; i++) {
     const currentPath = segments.slice(0, i + 1).join("/");
 
     if (existingPaths.has(currentPath)) {
-      const existing = existingMarkers.find(m => m.path === currentPath);
+      const existing = existingMarkers.find((m) => m.path === currentPath);
       if (existing) {
         createdMarkers.push({ path: currentPath, markerId: existing._fileStorageId });
       }
@@ -47,9 +47,7 @@ export async function createVirtualDirectory(
   return createdMarkers;
 }
 
-export async function listVirtualDirectories(
-  basePath: string
-): Promise<VirtualDirectoryMarker[]> {
+export async function listVirtualDirectories(basePath: string): Promise<VirtualDirectoryMarker[]> {
   const markers: VirtualDirectoryMarker[] = [];
   const subdirs = ["gcode", "3mf", "bgcode"];
 
@@ -62,28 +60,21 @@ export async function listVirtualDirectories(
         if (!file.endsWith(".json")) continue;
 
         try {
-          const content = await import("node:fs/promises").then((fs) =>
-            fs.readFile(join(dirPath, file), "utf8")
-          );
+          const content = await import("node:fs/promises").then((fs) => fs.readFile(join(dirPath, file), "utf8"));
           const json = JSON.parse(content);
 
           if (json.type === "directory") {
             markers.push(json as VirtualDirectoryMarker);
           }
-        } catch {
-        }
+        } catch {}
       }
-    } catch {
-    }
+    } catch {}
   }
 
   return markers;
 }
 
-export async function deleteVirtualDirectory(
-  basePath: string,
-  markerId: string
-): Promise<boolean> {
+export async function deleteVirtualDirectory(basePath: string, markerId: string): Promise<boolean> {
   const subdirs = ["gcode", "3mf", "bgcode"];
 
   for (const subdir of subdirs) {
@@ -91,8 +82,7 @@ export async function deleteVirtualDirectory(
     try {
       await unlink(markerPath);
       return true;
-    } catch {
-    }
+    } catch {}
   }
 
   return false;
@@ -110,7 +100,7 @@ export interface TreeNode {
 
 export function buildDirectoryTree(
   files: Array<{ fileStorageId: string; metadata?: any }>,
-  virtualDirs: VirtualDirectoryMarker[]
+  virtualDirs: VirtualDirectoryMarker[],
 ): TreeNode {
   const root: TreeNode = {
     path: "",
@@ -152,7 +142,7 @@ export function buildDirectoryTree(
     }
   }
 
-  const sortedPaths = Array.from(allPaths).sort((a,b) => a.localeCompare(b));
+  const sortedPaths = Array.from(allPaths).sort((a, b) => a.localeCompare(b));
   for (const path of sortedPaths) {
     if (!path) continue;
 
@@ -182,10 +172,7 @@ export function buildDirectoryTree(
 
   for (const file of files) {
     const filePath = file.metadata?._path || file.metadata?.path || "";
-    const fileName =
-      file.metadata?._originalFileName ||
-      file.metadata?.fileName ||
-      file.fileStorageId;
+    const fileName = file.metadata?._originalFileName || file.metadata?.fileName || file.fileStorageId;
 
     const fileNode: TreeNode = {
       path: filePath ? `${filePath}/${fileName}` : fileName,
