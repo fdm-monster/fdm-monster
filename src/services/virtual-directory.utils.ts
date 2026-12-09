@@ -2,6 +2,14 @@ import { join } from "node:path";
 import { writeFile, readdir, unlink } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 
+/**
+ * True when `path` is `directory` itself or one of its sub-directories ("a/b" is in "a", "ab" is not).
+ */
+export function isInVirtualDirectory(path: string | undefined | null, directory: string): boolean {
+  if (!path || !directory) return false;
+  return path === directory || path.startsWith(directory + "/");
+}
+
 export interface VirtualDirectoryMarker {
   type: "directory";
   path: string;

@@ -9,11 +9,12 @@ import { access, mkdir, readdir, readFile, rename, rm, stat, unlink, writeFile }
 import { createHash } from "node:crypto";
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { Readable } from "node:stream";
-import { ConflictException } from "@/exceptions/runtime.exceptions";
+import { BadRequestException, ConflictException, NotFoundException } from "@/exceptions/runtime.exceptions";
 import {
   buildDirectoryTree,
   createVirtualDirectory,
   deleteVirtualDirectory,
+  isInVirtualDirectory,
   listVirtualDirectories,
 } from "./virtual-directory.utils";
 
@@ -62,6 +63,7 @@ export interface IFileStorageService {
   createVirtualDirectory(virtualPath: string): Promise<Array<{ path: string; markerId: string }>>;
   listVirtualDirectories(): Promise<Array<{ markerId: string; path: string; createdAt: string }>>;
   deleteVirtualDirectory(markerId: string): Promise<boolean>;
+  renameVirtualDirectory(fromPath: string, toPath: string): Promise<{ movedFiles: number; movedDirectories: number }>;
   getDirectoryTree(): Promise<any>;
 }
 
@@ -287,6 +289,7 @@ export class FileStorageService implements IFileStorageService {
 
     let existingOriginalFileName = originalFileName;
     let existingThumbnails = thumbnailMetadata;
+    let existingPath: string | undefined;
     try {
       const existingContent = await readFile(metadataPath, "utf8");
       const existing = JSON.parse(existingContent);
@@ -295,6 +298,10 @@ export class FileStorageService implements IFileStorageService {
       }
       if (existing._thumbnails && !thumbnailMetadata) {
         existingThumbnails = existing._thumbnails;
+      }
+      // Keep the virtual directory: re-analyzing a file rewrites its metadata
+      if (typeof existing._path === "string" && existing._path) {
+        existingPath = existing._path;
       }
     } catch {}
 
@@ -305,6 +312,7 @@ export class FileStorageService implements IFileStorageService {
       _fileStorageId: fileStorageId,
       _originalFileName: existingOriginalFileName || metadata.fileName || null,
       _thumbnails: existingThumbnails || [],
+      ...(existingPath ? { _path: existingPath } : {}),
     };
 
     await writeFile(metadataPath, JSON.stringify(metadataWithMeta, null, 2), "utf8");
@@ -554,7 +562,12 @@ export class FileStorageService implements IFileStorageService {
     }
 
     if (updates.path !== undefined) {
-      updatedMetadata._path = updates.path;
+      if (updates.path) {
+        updatedMetadata._path = updates.path;
+      } else {
+        // Empty path = root
+        delete updatedMetadata._path;
+      }
     }
 
     const metadataPath = filePath + ".json";
@@ -610,14 +623,76 @@ export class FileStorageService implements IFileStorageService {
     }));
   }
 
+  /**
+   * Deletes a virtual directory and its sub-directories. Files are never deleted: a directory that still
+   * contains files (directly or in a sub-directory) is refused with a ConflictException.
+   */
   async deleteVirtualDirectory(markerId: string): Promise<boolean> {
-    const deleted = await deleteVirtualDirectory(this.storageBasePath, markerId);
-    if (deleted) {
-      this.logger.log(`Deleted virtual directory marker: ${markerId}`);
-    } else {
+    const markers = await listVirtualDirectories(this.storageBasePath);
+    const marker = markers.find((m) => m._fileStorageId === markerId);
+    if (!marker) {
       this.logger.warn(`Virtual directory marker not found: ${markerId}`);
+      return false;
     }
-    return deleted;
+
+    const filesInside = (await this.listAllFiles()).filter((f) => isInVirtualDirectory(f.metadata?._path, marker.path));
+    if (filesInside.length > 0) {
+      throw new ConflictException(
+        `Directory "${marker.path}" contains ${filesInside.length} file(s). Move or delete them first.`,
+        markerId,
+      );
+    }
+
+    for (const m of markers.filter((m) => isInVirtualDirectory(m.path, marker.path))) {
+      await deleteVirtualDirectory(this.storageBasePath, m._fileStorageId);
+    }
+    this.logger.log(`Deleted virtual directory ${marker.path} (${markerId})`);
+    return true;
+  }
+
+  /**
+   * Renames or moves a virtual directory, including its sub-directories and the files inside them.
+   */
+  async renameVirtualDirectory(
+    fromPath: string,
+    toPath: string,
+  ): Promise<{ movedFiles: number; movedDirectories: number }> {
+    if (isInVirtualDirectory(toPath, fromPath)) {
+      throw new BadRequestException(`Cannot move "${fromPath}" into itself`);
+    }
+
+    const markers = await listVirtualDirectories(this.storageBasePath);
+    const files = await this.listAllFiles();
+    const existsPath = (path: string) =>
+      markers.some((m) => isInVirtualDirectory(m.path, path)) ||
+      files.some((f) => isInVirtualDirectory(f.metadata?._path, path));
+
+    if (!existsPath(fromPath)) {
+      throw new NotFoundException(`Directory "${fromPath}" not found`);
+    }
+    if (existsPath(toPath)) {
+      throw new ConflictException(`Directory "${toPath}" already exists`);
+    }
+
+    const movedMarkers = markers.filter((m) => isInVirtualDirectory(m.path, fromPath));
+    for (const marker of movedMarkers) {
+      await deleteVirtualDirectory(this.storageBasePath, marker._fileStorageId);
+    }
+    for (const marker of movedMarkers) {
+      await createVirtualDirectory(this.storageBasePath, toPath + marker.path.substring(fromPath.length));
+    }
+    // Keep the destination even when only files (no markers) defined the directory
+    await createVirtualDirectory(this.storageBasePath, toPath);
+
+    const movedFiles = files.filter((f) => isInVirtualDirectory(f.metadata?._path, fromPath));
+    for (const file of movedFiles) {
+      await this.updateFileMetadata(file.fileStorageId, {
+        path: toPath + file.metadata._path.substring(fromPath.length),
+      });
+    }
+
+    this.logger.log(`Renamed virtual directory ${fromPath} -> ${toPath} (${movedFiles.length} files)`);
+    return { movedFiles: movedFiles.length, movedDirectories: movedMarkers.length };
   }
 
   async getDirectoryTree(): Promise<any> {

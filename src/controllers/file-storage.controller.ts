@@ -8,13 +8,15 @@ import { MulterService } from "@/services/core/multer.service";
 import type { ILoggerFactory } from "@/handlers/logger-factory";
 import { LoggerService } from "@/handlers/logger";
 import { FileAnalysisService } from "@/services/file-analysis.service";
-import { BadRequestException } from "@/exceptions/runtime.exceptions";
+import { BadRequestException, ConflictException } from "@/exceptions/runtime.exceptions";
 import { copyFileSync, existsSync, unlinkSync } from "node:fs";
 import { extname } from "node:path";
 import { validateInput } from "@/handlers/validators";
 import {
-  updateFileMetadataSchema,
   batchUpdateFileMetadataSchema,
+  createVirtualDirectorySchema,
+  renameVirtualDirectorySchema,
+  updateFileMetadataSchema,
 } from "./validation/file-storage-controller.validation";
 
 @route(AppConstants.apiRoute + "/file-storage")
@@ -97,6 +99,7 @@ export class FileStorageController {
       res.status(400).send({ error: "Invalid path" });
       return;
     }
+    await validateInput(req.body, createVirtualDirectorySchema);
 
     try {
       const createdMarkers = await this.fileStorageService.createVirtualDirectory(virtualPath);
@@ -132,6 +135,7 @@ export class FileStorageController {
       this.logger.log(`Deleted virtual directory: ${markerId}`);
       res.send({ message: "Virtual directory deleted", markerId });
     } catch (error) {
+      if (error instanceof ConflictException) throw error;
       this.logger.error(`Failed to delete virtual directory ${markerId}: ${error}`);
       res.status(500).send({ error: "Failed to delete virtual directory" });
     }
@@ -174,6 +178,41 @@ export class FileStorageController {
     }
   }
 
+  /**
+   * Rename or move a virtual directory with its sub-directories and files
+   * POST /api/file-storage/virtual-directories/rename { from, to }
+   */
+  @POST()
+  @route("/virtual-directories/rename")
+  async renameVirtualDirectory(req: Request, res: Response) {
+    const { from, to } = await validateInput(req.body, renameVirtualDirectorySchema);
+    const result = await this.fileStorageService.renameVirtualDirectory(from, to);
+    res.send({ message: "Virtual directory renamed", from, to, ...result });
+  }
+
+  // Must be registered before PATCH /:fileStorageId, otherwise "batch" is taken as a file id
+  @PATCH()
+  @route("/batch")
+  async batchUpdateFileMetadata(req: Request, res: Response) {
+    try {
+      const validatedData = await validateInput(req.body, batchUpdateFileMetadataSchema);
+
+      const result = await this.fileStorageService.batchUpdateFileMetadata(validatedData.updates);
+
+      this.logger.log(`Batch update completed: ${result.success.length} succeeded, ${result.failed.length} failed`);
+
+      res.send({
+        message: "Batch update completed",
+        successCount: result.success.length,
+        failedCount: result.failed.length,
+        success: result.success,
+        failed: result.failed,
+      });
+    } catch (error) {
+      this.logger.error(`Failed to batch update file metadata: ${error}`);
+      res.status(500).send({ error: "Failed to batch update file metadata" });
+    }
+  }
   @PATCH()
   @route("/:fileStorageId")
   async updateFileMetadata(req: Request, res: Response) {
@@ -332,29 +371,6 @@ export class FileStorageController {
     } catch (error) {
       this.logger.error(`Failed to get thumbnail ${thumbnailIndex} for ${fileStorageId}: ${error}`);
       res.status(500).send({ error: "Failed to get thumbnail" });
-    }
-  }
-
-  @PATCH()
-  @route("/batch")
-  async batchUpdateFileMetadata(req: Request, res: Response) {
-    try {
-      const validatedData = await validateInput(req.body, batchUpdateFileMetadataSchema);
-
-      const result = await this.fileStorageService.batchUpdateFileMetadata(validatedData.updates);
-
-      this.logger.log(`Batch update completed: ${result.success.length} succeeded, ${result.failed.length} failed`);
-
-      res.send({
-        message: "Batch update completed",
-        successCount: result.success.length,
-        failedCount: result.failed.length,
-        success: result.success,
-        failed: result.failed,
-      });
-    } catch (error) {
-      this.logger.error(`Failed to batch update file metadata: ${error}`);
-      res.status(500).send({ error: "Failed to batch update file metadata" });
     }
   }
 
