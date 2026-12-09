@@ -4,7 +4,7 @@ import AdmZip from "adm-zip";
 import { ThreeMFMetadata } from "@/entities/print-job.entity";
 import { ParsedThumbnail } from "./parser.types";
 import { getImageDimensions } from "../image-dimensions";
-import { extractFilamentColors, extractPlateFilamentColors } from "./filament-colors.util";
+import { extractFilamentColors, extractPlateFilamentColors } from "./filament-slots.util";
 
 interface ThreeMFParseResult {
   raw: {

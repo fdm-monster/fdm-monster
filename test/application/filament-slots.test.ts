@@ -7,8 +7,10 @@ import { ThreeMFParser } from "@/utils/parsers/3mf.parser";
 import {
   extractFilamentColors,
   extractPlateFilamentColors,
+  extractUsedFilamentTypes,
   normalizeHexColor,
-} from "@/utils/parsers/filament-colors.util";
+  sumFilamentUsage,
+} from "@/utils/parsers/filament-slots.util";
 
 const testData = (file: string) => path.join(__dirname, "..", "api", "test-data", file);
 
@@ -69,6 +71,32 @@ describe("filament colors", () => {
     });
   });
 
+  describe(sumFilamentUsage.name, () => {
+    it("adds up per-slot usage and keeps single values", () => {
+      expect(sumFilamentUsage("0.00, 12.30, 0.00, 1.20, 0.00")).toBe(13.5);
+      expect(sumFilamentUsage("18.28")).toBe(18.28);
+      expect(sumFilamentUsage(undefined)).toBeNull();
+      expect(sumFilamentUsage("n/a")).toBeNull();
+    });
+  });
+
+  describe(extractUsedFilamentTypes.name, () => {
+    it("keeps only the types of the slots that are used", () => {
+      expect(
+        extractUsedFilamentTypes({ filament_type: "PLA;PETG;PLA;PLA;PLA", filament_used_g: "0, 12.3, 0, 0, 0" }),
+      ).toBe("PETG");
+      expect(
+        extractUsedFilamentTypes({ filament_type: "PETG;PLA;PLA;PLA", filament_used_g: "18.28, 0.00, 0.00, 2.00" }),
+      ).toEqual(["PETG", "PLA"]);
+    });
+
+    it("collapses identical types and handles files without usage", () => {
+      expect(extractUsedFilamentTypes({ filament_type: "PLA;PLA;PLA;PLA;PLA" })).toBe("PLA");
+      expect(extractUsedFilamentTypes({ filament_type: "PLA" })).toBe("PLA");
+      expect(extractUsedFilamentTypes({})).toBeNull();
+    });
+  });
+
   describe(extractPlateFilamentColors.name, () => {
     it("reads the filaments used per plate", () => {
       const xml = `<config>
@@ -112,7 +140,8 @@ describe("filament colors", () => {
       try {
         const { normalized } = await new GCodeParser().parse(file);
         expect(normalized.filamentColors).toEqual(["#1A1A1A"]);
-        expect(normalized.totalFilamentUsedGrams).not.toBeNull();
+        expect(normalized.filamentUsedGrams).toBe(12.3);
+        expect(normalized.totalFilamentUsedGrams).toBe(12.3);
       } finally {
         await rm(dir, { recursive: true, force: true });
       }

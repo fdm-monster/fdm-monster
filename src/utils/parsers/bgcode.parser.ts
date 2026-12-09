@@ -17,7 +17,7 @@ import {
 } from "../bgcode/bgcode.types";
 import { processThumbnail } from "../bgcode/bgcode-thumbnail.parser";
 import { ParsedThumbnail } from "./parser.types";
-import { extractFilamentColors } from "./filament-colors.util";
+import { extractFilamentColors } from "./filament-slots.util";
 
 interface BGCodeParseResult {
   raw: {
