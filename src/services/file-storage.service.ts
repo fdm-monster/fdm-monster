@@ -16,6 +16,7 @@ import {
   deleteVirtualDirectory,
   isInVirtualDirectory,
   listVirtualDirectories,
+  type VirtualDirectoryMarker,
 } from "./virtual-directory.utils";
 
 export interface IFileStorageService {
@@ -67,11 +68,43 @@ export interface IFileStorageService {
   getDirectoryTree(): Promise<any>;
 }
 
+export interface StoredFileInfo {
+  fileStorageId: string;
+  fileName: string;
+  fileFormat: string;
+  fileSize: number;
+  fileHash: string;
+  createdAt: Date;
+  thumbnailCount: number;
+  metadata?: any;
+}
+
+async function mapWithConcurrency<T, R>(items: T[], concurrency: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = [];
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await fn(items[index]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, worker));
+  return results;
+}
+
 export class FileStorageService implements IFileStorageService {
   printJobRepository: Repository<PrintJob>;
   private readonly logger;
   private readonly storageBasePath: string;
   private readonly STORAGE_SUBDIRS = ["gcode", "3mf", "bgcode"] as const;
+  // Files read in parallel when scanning the storage
+  private readonly LIST_CONCURRENCY = 16;
+
+  // In-memory caches of the storage scan. Invalidated by every write through this service and, for changes made
+  // outside of it (files copied by hand), by the modification time of the storage folders (their fingerprint).
+  private cacheGeneration = 0;
+  private filesCache: { fingerprint: string; files: StoredFileInfo[] } | null = null;
+  private markersCache: { fingerprint: string; markers: VirtualDirectoryMarker[] } | null = null;
 
   constructor(loggerFactory: ILoggerFactory, typeormService: TypeormService) {
     this.printJobRepository = typeormService.getDataSource().getRepository(PrintJob);
@@ -150,6 +183,7 @@ export class FileStorageService implements IFileStorageService {
       throw new Error("File has no path or buffer");
     }
 
+    this.invalidateCaches();
     this.logger.log(`Saved file ${file.originalname} as ${fileId}`);
     return fileId;
   }
@@ -170,6 +204,7 @@ export class FileStorageService implements IFileStorageService {
       return;
     }
 
+    this.invalidateCaches();
     await unlink(filePath);
 
     const metadataPath = filePath + ".json";
@@ -316,6 +351,7 @@ export class FileStorageService implements IFileStorageService {
     };
 
     await writeFile(metadataPath, JSON.stringify(metadataWithMeta, null, 2), "utf8");
+    this.invalidateCaches();
     const thumbnailMeta = thumbnailMetadata ? ` with ${thumbnailMetadata.length} thumbnail(s)` : "";
     this.logger.debug(`Saved metadata for ${fileStorageId}${thumbnailMeta}`);
   }
@@ -384,6 +420,7 @@ export class FileStorageService implements IFileStorageService {
     } catch {}
 
     await mkdir(thumbnailDir, { recursive: true });
+    this.invalidateCaches();
 
     for (let i = 0; i < thumbnails.length; i++) {
       const thumb = thumbnails[i];
@@ -450,56 +487,135 @@ export class FileStorageService implements IFileStorageService {
     }
   }
 
-  async listAllFiles(): Promise<
-    Array<{
-      fileStorageId: string;
-      fileName: string;
-      fileFormat: string;
-      fileSize: number;
-      fileHash: string;
-      createdAt: Date;
-      thumbnailCount: number;
-      metadata?: any;
-    }>
-  > {
-    const files: any[] = [];
+  /**
+   * Drops the cached storage scans. Called after every write to the storage.
+   */
+  invalidateCaches() {
+    this.cacheGeneration++;
+    this.filesCache = null;
+    this.markersCache = null;
+  }
 
+  /**
+   * Cheap signature of the storage folders: modification time and number of entries of each one. It changes when a
+   * file is added or removed, also outside of this service. The entry count covers changes within the same
+   * filesystem timestamp tick (mtime granularity can be several milliseconds).
+   */
+  private async storageFingerprint(): Promise<string> {
+    const parts = await Promise.all(
+      this.STORAGE_SUBDIRS.map(async (subdir) => {
+        const dirPath = join(this.storageBasePath, subdir);
+        try {
+          const [stats, entries] = await Promise.all([stat(dirPath), readdir(dirPath)]);
+          return `${stats.mtimeMs}:${entries.length}`;
+        } catch {
+          return "-";
+        }
+      }),
+    );
+    return parts.join("|");
+  }
+
+  /**
+   * Lists the stored files, newest first. The scan is cached until the storage changes.
+   */
+  async listAllFiles(): Promise<StoredFileInfo[]> {
+    const fingerprint = await this.storageFingerprint();
+    if (this.filesCache?.fingerprint === fingerprint) {
+      return [...this.filesCache.files];
+    }
+
+    const generation = this.cacheGeneration;
+    const files = await this.scanAllFiles();
+    // Only cache when nothing was written during the scan
+    if (generation === this.cacheGeneration) {
+      this.filesCache = { fingerprint, files };
+    }
+    return [...files];
+  }
+
+  private async scanAllFiles(): Promise<StoredFileInfo[]> {
+    const entries: Array<{ subdir: string; dirPath: string; file: string }> = [];
     for (const subdir of this.STORAGE_SUBDIRS) {
       const dirPath = join(this.storageBasePath, subdir);
       try {
-        const dirFiles = await readdir(dirPath);
-
-        for (const file of dirFiles) {
+        for (const file of await readdir(dirPath)) {
           if (file.endsWith("_thumbnails") || file.endsWith(".json")) continue;
-
-          const fileId = path.parse(file).name;
-          const filePath = join(dirPath, file);
-          const stats = await stat(filePath);
-
-          const metadata = await this.loadMetadata(fileId);
-          if (metadata?.type === "directory") {
-            continue;
-          }
-
-          const thumbnails = await this.listThumbnails(fileId);
-
-          files.push({
-            fileStorageId: fileId,
-            fileName: metadata?._fileName || file,
-            fileFormat: subdir,
-            fileSize: stats.size,
-            fileHash: metadata?._fileHash || "",
-            createdAt: stats.birthtime,
-            thumbnailCount: thumbnails.length,
-            metadata: metadata,
-          });
+          entries.push({ subdir, dirPath, file });
         }
       } catch (error) {
         this.logger.error(`Error listing files in ${subdir}`, error);
       }
     }
 
-    return files.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    // The path of each file is known here, so its metadata and thumbnails are read directly instead of
+    // looking the file up again (findFilePath reads the whole folder on every call).
+    const files = await mapWithConcurrency(entries, this.LIST_CONCURRENCY, async ({ subdir, dirPath, file }) => {
+      const filePath = join(dirPath, file);
+      try {
+        const stats = await stat(filePath);
+        const metadata = await this.readMetadataFile(filePath);
+        if (metadata?.type === "directory") {
+          return null;
+        }
+        const thumbnails = await this.readThumbnailNames(filePath);
+
+        const info: StoredFileInfo = {
+          fileStorageId: path.parse(file).name,
+          fileName: metadata?._fileName || file,
+          fileFormat: subdir,
+          fileSize: stats.size,
+          fileHash: metadata?._fileHash || "",
+          createdAt: stats.birthtime,
+          thumbnailCount: thumbnails.length,
+          metadata: metadata,
+        };
+        return info;
+      } catch (error) {
+        // Deleted while scanning
+        this.logger.warn(`Skipping ${file} while listing files: ${error}`);
+        return null;
+      }
+    });
+
+    return files
+      .filter((f): f is StoredFileInfo => f !== null)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  }
+
+  private async readMetadataFile(filePath: string): Promise<any | null> {
+    try {
+      return JSON.parse(await readFile(filePath + ".json", "utf8"));
+    } catch {
+      return null;
+    }
+  }
+
+  private async readThumbnailNames(filePath: string): Promise<string[]> {
+    const thumbnailDir = filePath.replace(/\.(gcode|3mf|bgcode)$/i, "_thumbnails");
+    try {
+      const files = await readdir(thumbnailDir);
+      return files.filter((f) => f.startsWith("thumb_")).sort((a, b) => a.localeCompare(b));
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * Directory markers (empty folders), cached like the file list.
+   */
+  private async getDirectoryMarkers(): Promise<VirtualDirectoryMarker[]> {
+    const fingerprint = await this.storageFingerprint();
+    if (this.markersCache?.fingerprint === fingerprint) {
+      return [...this.markersCache.markers];
+    }
+
+    const generation = this.cacheGeneration;
+    const markers = await listVirtualDirectories(this.storageBasePath);
+    if (generation === this.cacheGeneration) {
+      this.markersCache = { fingerprint, markers };
+    }
+    return [...markers];
   }
 
   async getFileInfo(fileStorageId: string): Promise<{
@@ -572,6 +688,7 @@ export class FileStorageService implements IFileStorageService {
 
     const metadataPath = filePath + ".json";
     await writeFile(metadataPath, JSON.stringify(updatedMetadata, null, 2), "utf8");
+    this.invalidateCaches();
     this.logger.log(`Updated metadata for ${fileStorageId}`);
   }
 
@@ -610,12 +727,13 @@ export class FileStorageService implements IFileStorageService {
 
   async createVirtualDirectory(virtualPath: string): Promise<Array<{ path: string; markerId: string }>> {
     const createdMarkers = await createVirtualDirectory(this.storageBasePath, virtualPath);
+    this.invalidateCaches();
     this.logger.log(`Created virtual directory: ${virtualPath} (${createdMarkers.length} markers created)`);
     return createdMarkers;
   }
 
   async listVirtualDirectories(): Promise<Array<{ markerId: string; path: string; createdAt: string }>> {
-    const markers = await listVirtualDirectories(this.storageBasePath);
+    const markers = await this.getDirectoryMarkers();
     return markers.map((m) => ({
       markerId: m._fileStorageId,
       path: m.path,
@@ -628,7 +746,7 @@ export class FileStorageService implements IFileStorageService {
    * contains files (directly or in a sub-directory) is refused with a ConflictException.
    */
   async deleteVirtualDirectory(markerId: string): Promise<boolean> {
-    const markers = await listVirtualDirectories(this.storageBasePath);
+    const markers = await this.getDirectoryMarkers();
     const marker = markers.find((m) => m._fileStorageId === markerId);
     if (!marker) {
       this.logger.warn(`Virtual directory marker not found: ${markerId}`);
@@ -646,6 +764,7 @@ export class FileStorageService implements IFileStorageService {
     for (const m of markers.filter((m) => isInVirtualDirectory(m.path, marker.path))) {
       await deleteVirtualDirectory(this.storageBasePath, m._fileStorageId);
     }
+    this.invalidateCaches();
     this.logger.log(`Deleted virtual directory ${marker.path} (${markerId})`);
     return true;
   }
@@ -661,7 +780,7 @@ export class FileStorageService implements IFileStorageService {
       throw new BadRequestException(`Cannot move "${fromPath}" into itself`);
     }
 
-    const markers = await listVirtualDirectories(this.storageBasePath);
+    const markers = await this.getDirectoryMarkers();
     const files = await this.listAllFiles();
     const existsPath = (path: string) =>
       markers.some((m) => isInVirtualDirectory(m.path, path)) ||
@@ -691,13 +810,14 @@ export class FileStorageService implements IFileStorageService {
       });
     }
 
+    this.invalidateCaches();
     this.logger.log(`Renamed virtual directory ${fromPath} -> ${toPath} (${movedFiles.length} files)`);
     return { movedFiles: movedFiles.length, movedDirectories: movedMarkers.length };
   }
 
   async getDirectoryTree(): Promise<any> {
     const files = await this.listAllFiles();
-    const virtualDirs = await listVirtualDirectories(this.storageBasePath);
+    const virtualDirs = await this.getDirectoryMarkers();
 
     return buildDirectoryTree(files, virtualDirs);
   }
