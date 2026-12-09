@@ -19,7 +19,9 @@ interface GCodeParseResult {
  */
 export class GCodeParser {
   private readonly maxHeaderLinesToRead = 500; // Read from start
-  private readonly maxFooterLinesToRead = 500; // Read from end
+  // Read from end. PrusaSlicer writes the summary ("; filament used [g] = ...") right before its config block,
+  // which can be 25KB+ long for MMU profiles, so a line based estimate is not enough.
+  private readonly maxFooterBytesToRead = 64 * 1024;
 
   async parse(filePath: string): Promise<GCodeParseResult> {
     const stats = await fs.stat(filePath);
@@ -110,9 +112,8 @@ export class GCodeParser {
     const stats = await fs.stat(filePath);
     const fileSize = stats.size;
 
-    // Estimate bytes to read (assume ~50 bytes per line avg)
-    const estimatedBytes = this.maxFooterLinesToRead * 50;
-    const startPosition = Math.max(0, fileSize - estimatedBytes);
+    const estimatedBytes = Math.min(this.maxFooterBytesToRead, fileSize);
+    const startPosition = fileSize - estimatedBytes;
 
     const fileHandle = await fs.open(filePath, "r");
     try {
