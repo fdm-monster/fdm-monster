@@ -9,10 +9,12 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MoonrakerType, OctoprintType } from "@/services/printer-api.interface";
+import { PrinterEventsCache } from "@/state/printer-events.cache";
 
 describe("PrintQueueController filament mapping (Snapmaker U1)", () => {
   let testRequest: any;
   let printJobService: PrintJobService;
+  let printerEventsCache: PrinterEventsCache;
   let tempDir: string;
   const baseRoute = `${AppConstants.apiRoute}/print-queue`;
 
@@ -58,6 +60,7 @@ describe("PrintQueueController filament mapping (Snapmaker U1)", () => {
     );
     testRequest = request;
     printJobService = container.resolve<PrintJobService>(DITokens.printJobService);
+    printerEventsCache = container.resolve<PrinterEventsCache>(DITokens.printerEventsCache);
   });
 
   afterAll(() => rmSync(tempDir, { recursive: true, force: true }));
@@ -158,5 +161,18 @@ describe("PrintQueueController filament mapping (Snapmaker U1)", () => {
 
     expect(res.status).toBe(400);
     expect(printerApi.uploadFile).not.toHaveBeenCalled();
+  });
+  it("refuses to submit while the printer is printing", async () => {
+    const printer = await createTestPrinter(testRequest);
+    const job = await createJob(printer.id, "busy.gcode");
+    await printerEventsCache.setEvent(printer.id, "current", { state: { flags: { printing: true } } });
+
+    const res = await testRequest.post(`${baseRoute}/${printer.id}/submit/${job.id}`);
+
+    expect(res.status).toBe(409);
+    expect(res.body.message).toContain("already printing");
+    expect(printerApi.uploadFile).not.toHaveBeenCalled();
+    const stored = await printJobService.getJobByIdOrFail(job.id);
+    expect(stored.status).not.toBe("PRINTING");
   });
 });
