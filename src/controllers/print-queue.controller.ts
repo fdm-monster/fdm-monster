@@ -40,17 +40,39 @@ export class PrintQueueController {
 
       const [jobs, totalCount] = await this.printQueueService.getGlobalQueuePaged(page, pageSize);
 
-      const queueItems = jobs.map((job) => ({
-        jobId: job.id,
-        fileName: job.fileName,
-        printerId: job.printerId,
-        printerName: job.printerName || job.printer?.name,
-        queuePosition: job.queuePosition,
-        status: job.status,
-        createdAt: job.createdAt,
-        estimatedTimeSeconds: (job.metadata as any)?.gcodePrintTimeSeconds,
-        filamentGrams: (job.metadata as any)?.filamentUsedGrams,
-      }));
+      // Jobs keep a metadata snapshot from when they were created, which may predate color extraction;
+      // fall back to the stored file's (possibly re-analyzed) metadata, loading each file once.
+      const fileColors = new Map<string, Promise<string[] | null>>();
+      const filamentColorsOf = (job: (typeof jobs)[number]): string[] | null | Promise<string[] | null> => {
+        const own = (job.metadata as any)?.filamentColors;
+        if (Array.isArray(own) && own.length) return own;
+        if (!job.fileStorageId) return null;
+        if (!fileColors.has(job.fileStorageId)) {
+          fileColors.set(
+            job.fileStorageId,
+            this.fileStorageService
+              .loadMetadata(job.fileStorageId)
+              .then((metadata) => (Array.isArray(metadata?.filamentColors) ? metadata.filamentColors : null))
+              .catch(() => null),
+          );
+        }
+        return fileColors.get(job.fileStorageId)!;
+      };
+
+      const queueItems = await Promise.all(
+        jobs.map(async (job) => ({
+          jobId: job.id,
+          fileName: job.fileName,
+          printerId: job.printerId,
+          printerName: job.printerName || job.printer?.name,
+          queuePosition: job.queuePosition,
+          status: job.status,
+          createdAt: job.createdAt,
+          estimatedTimeSeconds: (job.metadata as any)?.gcodePrintTimeSeconds,
+          filamentGrams: (job.metadata as any)?.filamentUsedGrams,
+          filamentColors: await filamentColorsOf(job),
+        })),
+      );
 
       res.send({
         items: queueItems,
