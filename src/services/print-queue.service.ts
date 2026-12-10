@@ -11,6 +11,8 @@ import { PrinterSocketStore } from "@/state/printer-socket.store";
 import { SOCKET_STATE } from "@/shared/dtos/socket-state.type";
 import { API_STATE } from "@/shared/dtos/api-state.type";
 import { captureException } from "@sentry/node";
+import { ConflictException } from "@/exceptions/runtime.exceptions";
+import { PrinterEventsCache } from "@/state/printer-events.cache";
 
 export interface QueuedJob {
   id: number;
@@ -56,6 +58,7 @@ export class PrintQueueService implements IPrintQueueService {
     private readonly printerApiFactory: PrinterApiFactory,
     private readonly fileStorageService: FileStorageService,
     private readonly printerSocketStore: PrinterSocketStore,
+    private readonly printerEventsCache: PrinterEventsCache,
   ) {
     this.printJobRepository = typeormService.getDataSource().getRepository(PrintJob);
     this.printerRepository = typeormService.getDataSource().getRepository(Printer);
@@ -104,6 +107,16 @@ export class PrintQueueService implements IPrintQueueService {
     }
 
     return { connected: true };
+  }
+
+  /**
+   * True while the printer reports a print in progress (printing, paused, pausing or cancelling). Submitting another
+   * job then would upload over the running file or start a second print.
+   */
+  private async isPrinterBusy(printerId: number): Promise<boolean> {
+    const events = await this.printerEventsCache.getPrinterSocketEvents(printerId);
+    const flags = events?.current?.payload?.state?.flags;
+    return !!(flags?.printing || flags?.paused || flags?.pausing || flags?.cancelling);
   }
 
   async addToQueue(printerId: number, jobId: number, position?: number): Promise<void> {
@@ -303,6 +316,10 @@ export class PrintQueueService implements IPrintQueueService {
     }
 
     this.ensurePrinterAssignment(job, printerId);
+
+    if (await this.isPrinterBusy(printerId)) {
+      throw new ConflictException(`Printer ${printerId} is already printing, wait until it finishes`);
+    }
 
     const queuePosition = job.queuePosition;
     if (job.queuePosition !== null) {
