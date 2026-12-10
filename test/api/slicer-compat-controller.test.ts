@@ -284,6 +284,14 @@ G1 X20 Y20 E5 F1500
       expect(res.body.files.local.name).toBe(originalFilename);
     });
 
+    it("should preserve non-ASCII characters in the uploaded file name", async () => {
+      const originalFilename = "Araña_Moño_钥匙扣.gcode";
+      const res = await uploadFile(originalFilename, SIMPLE_GCODE);
+
+      expect(res.status).toBe(201);
+      expect(res.body.files.local.name).toBe(originalFilename);
+    });
+
     it("should calculate and store file hash", async () => {
       const res = await uploadFile("test-hash.gcode", SIMPLE_GCODE);
 
