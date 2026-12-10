@@ -56,6 +56,33 @@ describe("PrintJobController", () => {
     expect(byName("colors-own-job.gcode").filamentColors).toEqual(["#ABCDEF"]);
   });
 
+  it("GET /print-jobs/search-paged matches jobs without a stored file by file name", async () => {
+    const printer = await createTestPrinter(testRequest);
+    await printJobService.markStarted(printer.id, "matched-by-name.gcode");
+    const byName = vi
+      .spyOn(FileStorageService.prototype, "findFileIdsByOriginalName")
+      .mockResolvedValue(new Map([["matched-by-name.gcode", "stored-by-name"]]));
+    const metadata = vi
+      .spyOn(FileStorageService.prototype, "loadMetadata")
+      .mockImplementation(async (id: string) =>
+        id === "stored-by-name"
+          ? { filamentColors: ["#00FF00"], _thumbnails: [{ index: 0, width: 16, height: 16, format: "png", size: 10 }] }
+          : null,
+      );
+
+    const res = await testRequest
+      .get(`${baseRoute}/search-paged?page=1&pageSize=100&searchFile=matched-by-name`)
+      .set("Accept", "application/json");
+    byName.mockRestore();
+    metadata.mockRestore();
+
+    const job = res.body.items.find((item: any) => item.fileName === "matched-by-name.gcode");
+    expect(job.fileStorageId).toBeNull();
+    expect(job.matchedFileStorageId).toBe("stored-by-name");
+    expect(job.filamentColors).toEqual(["#00FF00"]);
+    expect(job.thumbnails).toHaveLength(1);
+  });
+
   describe("GET /print-jobs/:id", () => {
     it("should get single job", async () => {
       const printer = await createTestPrinter(testRequest);

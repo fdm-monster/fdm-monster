@@ -63,22 +63,47 @@ export class PrintJobController {
       pageSize,
     );
 
+    // Jobs started outside File Storage (slicer upload, printer screen) have no fileStorageId;
+    // a stored file with the same name still gives them a thumbnail and colors.
+    let filesByName = new Map<string, string>();
+    try {
+      filesByName = await this.fileStorageService.findFileIdsByOriginalName(items.map((job) => job.fileName));
+    } catch (error) {
+      this.logger.warn(`Could not match print jobs to stored files by name: ${(error as Error)?.message}`);
+    }
+
+    const loadMetadata = async (fileStorageId?: string | null) => {
+      if (!fileStorageId) return null;
+      try {
+        return await this.fileStorageService.loadMetadata(fileStorageId);
+      } catch {
+        return null;
+      }
+    };
+
     const itemsWithThumbnails = await Promise.all(
       items.map(async (job) => {
-        let thumbnails: any[] = [];
+        let metadata = await loadMetadata(job.fileStorageId);
+        let matchedFileStorageId: string | null = null;
+        const byName = filesByName.get(job.fileName);
+        if (!metadata && byName && byName !== job.fileStorageId) {
+          metadata = await loadMetadata(byName);
+          if (metadata) matchedFileStorageId = byName;
+        }
+
         // Older jobs have no colors in their metadata snapshot; use the stored file's colors then
         const ownColors = (job.metadata as any)?.filamentColors;
         let filamentColors: string[] | null = Array.isArray(ownColors) && ownColors.length ? ownColors : null;
-        if (job.fileStorageId) {
-          try {
-            const metadata = await this.fileStorageService.loadMetadata(job.fileStorageId);
-            thumbnails = extractThumbnailsFromMetadata(metadata);
-            if (!filamentColors && Array.isArray(metadata?.filamentColors) && metadata.filamentColors.length) {
-              filamentColors = metadata.filamentColors;
-            }
-          } catch {}
+        if (!filamentColors && Array.isArray(metadata?.filamentColors) && metadata.filamentColors.length) {
+          filamentColors = metadata.filamentColors;
         }
-        return { ...job, thumbnails, filamentColors };
+
+        return {
+          ...job,
+          thumbnails: extractThumbnailsFromMetadata(metadata),
+          filamentColors,
+          matchedFileStorageId,
+        };
       }),
     );
 

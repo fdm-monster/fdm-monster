@@ -147,6 +147,7 @@ describe("PrintQueueController", () => {
       const res = await testRequest.get(`${baseRoute}?page=1&pageSize=50`).set("Accept", "application/json");
 
       expect(res.body.items.find((item: any) => item.jobId === job.id).filamentColors).toEqual(["#FF0000", "#00FF00"]);
+      expect(res.body.items.find((item: any) => item.jobId === job.id).fileStorageId).toBe("colored-file");
       expect(res.body.items.find((item: any) => item.jobId === other.id).filamentColors).toBeNull();
     });
   });
