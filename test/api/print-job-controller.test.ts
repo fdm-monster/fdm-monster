@@ -3,6 +3,7 @@ import { createTestPrinter } from "./test-data/create-printer";
 import { DITokens } from "@/container.tokens";
 import { PrintJobService } from "@/services/orm/print-job.service";
 import { AppConstants } from "@/server.constants";
+import { FileStorageService } from "@/services/file-storage.service";
 
 describe("PrintJobController", () => {
   let testRequest: any;
@@ -28,6 +29,31 @@ describe("PrintJobController", () => {
     expect(Array.isArray(res.body.items)).toBe(true);
     expect(typeof res.body.count).toBe("number");
     expect(typeof res.body.pages).toBe("number");
+  });
+
+  it("GET /print-jobs/search-paged adds filament colors, from the stored file when the job has none", async () => {
+    const printer = await createTestPrinter(testRequest);
+    const withFile = await printJobService.markStarted(printer.id, "colors-from-file.gcode");
+    withFile.fileStorageId = "job-colors-file";
+    await printJobService.updateJob(withFile);
+    const own = await printJobService.markStarted(printer.id, "colors-own-job.gcode");
+    own.metadata = { ...(own.metadata as any), filamentColors: ["#ABCDEF"] };
+    await printJobService.updateJob(own);
+    const spy = vi
+      .spyOn(FileStorageService.prototype, "loadMetadata")
+      .mockImplementation(async (id: string) =>
+        id === "job-colors-file" ? { filamentColors: ["#FF0000", "#0000FF"] } : null,
+      );
+
+    const res = await testRequest
+      .get(`${baseRoute}/search-paged?page=1&pageSize=100&searchFile=colors-`)
+      .set("Accept", "application/json");
+    spy.mockRestore();
+
+    expect(res.status).toBe(200);
+    const byName = (name: string) => res.body.items.find((job: any) => job.fileName === name);
+    expect(byName("colors-from-file.gcode").filamentColors).toEqual(["#FF0000", "#0000FF"]);
+    expect(byName("colors-own-job.gcode").filamentColors).toEqual(["#ABCDEF"]);
   });
 
   describe("GET /print-jobs/:id", () => {

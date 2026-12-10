@@ -66,13 +66,19 @@ export class PrintJobController {
     const itemsWithThumbnails = await Promise.all(
       items.map(async (job) => {
         let thumbnails: any[] = [];
+        // Older jobs have no colors in their metadata snapshot; use the stored file's colors then
+        const ownColors = (job.metadata as any)?.filamentColors;
+        let filamentColors: string[] | null = Array.isArray(ownColors) && ownColors.length ? ownColors : null;
         if (job.fileStorageId) {
           try {
             const metadata = await this.fileStorageService.loadMetadata(job.fileStorageId);
             thumbnails = extractThumbnailsFromMetadata(metadata);
+            if (!filamentColors && Array.isArray(metadata?.filamentColors) && metadata.filamentColors.length) {
+              filamentColors = metadata.filamentColors;
+            }
           } catch {}
         }
-        return { ...job, thumbnails };
+        return { ...job, thumbnails, filamentColors };
       }),
     );
 

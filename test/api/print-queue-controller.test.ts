@@ -118,6 +118,7 @@ describe("PrintQueueController", () => {
         fileName: "colors-own.gcode",
         fileFormat: "gcode",
         filamentColors: ["#123456"],
+        filamentType: "PLA;PETG",
       } as any);
       await printQueueService.addToQueue(printer.id, job.id);
 
@@ -125,6 +126,7 @@ describe("PrintQueueController", () => {
 
       const queueItem = res.body.items.find((item: any) => item.jobId === job.id);
       expect(queueItem.filamentColors).toEqual(["#123456"]);
+      expect(queueItem.filamentType).toBe("PLA;PETG");
     });
 
     it("should fall back to the stored file colors when the job has none", async () => {

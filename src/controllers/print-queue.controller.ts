@@ -71,6 +71,7 @@ export class PrintQueueController {
           estimatedTimeSeconds: (job.metadata as any)?.gcodePrintTimeSeconds,
           filamentGrams: (job.metadata as any)?.filamentUsedGrams,
           filamentColors: await filamentColorsOf(job),
+          filamentType: (job.metadata as any)?.filamentType ?? null,
         })),
       );
 
