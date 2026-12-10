@@ -1,4 +1,10 @@
 import {
+  FilamentMapStartOptions,
+  LoadedFilament,
+  parsePrintTaskConfig,
+  SNAPMAKER_U1_MACHINE_TYPE,
+} from "@/services/moonraker/snapmaker-u1.util";
+import {
   FileDto,
   IPrinterApi,
   MoonrakerType,
@@ -78,6 +84,42 @@ export class MoonrakerApi implements IPrinterApi {
 
   async startPrint(filename: string) {
     await this.client.postPrintStart(this.login, filename);
+  }
+
+  /**
+   * Loaded filaments of a Snapmaker U1, or null when the printer is not a U1.
+   */
+  async getSnapmakerU1Filaments(): Promise<{ machineType: string; loaded: LoadedFilament[] } | null> {
+    const systemInfo = await this.client.getMachineSystemInfo(this.login);
+    const machineType: string | undefined = (systemInfo.data?.result?.system_info as any)?.product_info?.machine_type;
+    if (!machineType || !SNAPMAKER_U1_MACHINE_TYPE.test(machineType)) {
+      return null;
+    }
+
+    const config = await this.client.getPrintTaskConfig(this.login);
+    return { machineType, loaded: parsePrintTaskConfig(config.data?.result?.status?.print_task_config) };
+  }
+
+  /**
+   * Starts a file that is already on the printer with a tool -> tool head map (Snapmaker U1).
+   */
+  async startPrintWithFilamentMap(path: string, options: FilamentMapStartOptions): Promise<void> {
+    const result = await this.client.callWebsocketRpc<{ state?: string; message?: string }>(
+      this.login,
+      "server.files.start_local_print",
+      {
+        path,
+        options: {
+          bed_level: options.bedLevel ? 1 : 0,
+          flow_calibrate: options.flowCalibrate ? 1 : 0,
+          time_lapse_camera: options.timelapse ? 1 : 0,
+          map_table: options.mapTable,
+        },
+      },
+    );
+    if (result?.state !== "success") {
+      throw new Error(`Printer refused to start ${path}: ${result?.message ?? "unknown reason"}`);
+    }
   }
 
   async pausePrint(): Promise<void> {

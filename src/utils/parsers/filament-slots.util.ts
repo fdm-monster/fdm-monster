@@ -126,3 +126,42 @@ export function extractPlateFilamentColors(sliceInfoXml: string): Map<number, st
 
   return result;
 }
+
+export interface FilamentSlot {
+  /** Tool index used in the G-code (T0, T1, ...) */
+  tool: number;
+  color: string | null;
+  type: string | null;
+  grams: number | null;
+}
+
+/**
+ * Per-tool filament info of a sliced file: tool index, color, type and grams, for the slots the print uses
+ * (all slots when per-slot usage is not available).
+ */
+export function extractFilamentSlots(metadata: Record<string, any>, slicer?: string | null): FilamentSlot[] {
+  const filamentColours = splitList(metadata.filament_colour, /;/);
+  const extruderColours = splitList(metadata.extruder_colour, /;/);
+  const types = splitList(metadata.filament_type, /;/).map((t) => t.replace(/^"|"$/g, "").trim());
+  const grams = parseNumberList(metadata.filament_used_g);
+  const slotCount = Math.max(filamentColours.length, extruderColours.length, types.length);
+  if (slotCount === 0) return [];
+
+  const [primary, fallback] = prefersExtruderColour(slicer)
+    ? [extruderColours, filamentColours]
+    : [filamentColours, extruderColours];
+  const usedSlots = getUsedSlots(metadata, slotCount);
+
+  const slots: FilamentSlot[] = [];
+  for (let slot = 0; slot < slotCount; slot++) {
+    if (usedSlots && !usedSlots.has(slot)) continue;
+    const used = grams.length === slotCount ? grams[slot] : Number.NaN;
+    slots.push({
+      tool: slot,
+      color: normalizeHexColor(primary[slot]) ?? normalizeHexColor(fallback[slot]),
+      type: types[slot] || null,
+      grams: Number.isNaN(used) ? null : used,
+    });
+  }
+  return slots;
+}

@@ -11,6 +11,27 @@ import { PrinterSocketStore } from "@/state/printer-socket.store";
 import { SOCKET_STATE } from "@/shared/dtos/socket-state.type";
 import { API_STATE } from "@/shared/dtos/api-state.type";
 import { captureException } from "@sentry/node";
+import { NotFoundException } from "@/exceptions/runtime.exceptions";
+import { MoonrakerType } from "@/services/printer-api.interface";
+import type { MoonrakerApi } from "@/services/moonraker.api";
+import { GCodeParser } from "@/utils/parsers/gcode.parser";
+import { extractFilamentSlots, type FilamentSlot } from "@/utils/parsers/filament-slots.util";
+import {
+  suggestFilamentMap,
+  type FilamentMapEntry,
+  type FilamentMapStartOptions,
+  type LoadedFilament,
+} from "@/services/moonraker/snapmaker-u1.util";
+
+export type FilamentMappingDto =
+  | { supported: false }
+  | {
+      supported: true;
+      machineType: string;
+      loaded: LoadedFilament[];
+      required: FilamentSlot[];
+      suggested: FilamentMapEntry[];
+    };
 
 export interface QueuedJob {
   id: number;
@@ -70,6 +91,7 @@ export class PrintQueueService implements IPrintQueueService {
         fileName: string;
         fileStorageId?: string;
         queuePosition?: number | null;
+        filamentMap?: FilamentMapStartOptions;
       }) => {
         this.handleJobSubmission(
           event.printerId,
@@ -77,6 +99,7 @@ export class PrintQueueService implements IPrintQueueService {
           event.fileName,
           event.fileStorageId,
           event.queuePosition,
+          event.filamentMap,
         ).catch((error) => {
           this.logger.error(`Failed to handle job submission for job ${event.jobId}`, error);
           captureException(error);
@@ -295,7 +318,43 @@ export class PrintQueueService implements IPrintQueueService {
       .execute();
   }
 
-  async submitToPrinter(printerId: number, jobId: number): Promise<void> {
+  /**
+   * Tool -> tool head mapping info for printers that support choosing the tool head per filament
+   * (Snapmaker U1). `supported` is false for every other printer, which then prints as usual.
+   */
+  async getFilamentMapping(printerId: number, jobId: number): Promise<FilamentMappingDto> {
+    const job = await this.printJobRepository.findOne({ where: { id: jobId } });
+    if (!job) {
+      throw new NotFoundException(`Print job ${jobId} not found`);
+    }
+
+    const printerApi = this.printerApiFactory.getById(printerId);
+    if (printerApi.type !== MoonrakerType) {
+      return { supported: false };
+    }
+
+    const u1 = await (printerApi as MoonrakerApi).getSnapmakerU1Filaments();
+    if (!u1) {
+      return { supported: false };
+    }
+
+    let required: FilamentSlot[] = [];
+    if (job.fileStorageId && (job.fileFormat ?? "gcode") === "gcode") {
+      const filePath = this.fileStorageService.getFilePath(job.fileStorageId);
+      const parsed = await new GCodeParser().parse(filePath);
+      required = extractFilamentSlots(parsed.raw.metadata, parsed.raw.metadata.generated_by);
+    }
+
+    return {
+      supported: true,
+      machineType: u1.machineType,
+      loaded: u1.loaded,
+      required,
+      suggested: suggestFilamentMap(required, u1.loaded),
+    };
+  }
+
+  async submitToPrinter(printerId: number, jobId: number, filamentMap?: FilamentMapStartOptions): Promise<void> {
     const job = await this.printJobRepository.findOne({ where: { id: jobId } });
 
     if (!job) {
@@ -322,6 +381,7 @@ export class PrintQueueService implements IPrintQueueService {
       fileName: job.fileName,
       fileStorageId: job.fileStorageId,
       queuePosition,
+      filamentMap,
     });
   }
 
@@ -331,6 +391,7 @@ export class PrintQueueService implements IPrintQueueService {
     fileName: string,
     fileStorageId?: string,
     queuePosition?: number | null,
+    filamentMap?: FilamentMapStartOptions,
   ): Promise<void> {
     this.logger.log(`Handling job submission for job ${jobId} on printer ${printerId}`);
 
@@ -344,12 +405,19 @@ export class PrintQueueService implements IPrintQueueService {
       const fileStream = this.fileStorageService.readFileStream(fileStorageId);
 
       this.logger.log(`Uploading file ${fileName} to printer ${printerId} and starting print`);
+      const withFilamentMap = !!filamentMap && printerApi.type === MoonrakerType;
       await printerApi.uploadFile({
         stream: fileStream,
         fileName,
         contentLength: fileSize,
-        startPrint: true,
+        startPrint: !withFilamentMap,
       });
+      if (withFilamentMap) {
+        this.logger.log(
+          `Starting ${fileName} on printer ${printerId} with tool map ${JSON.stringify(filamentMap.mapTable)}`,
+        );
+        await (printerApi as MoonrakerApi).startPrintWithFilamentMap(fileName, filamentMap);
+      }
       this.logger.log(`Successfully submitted job ${jobId} to printer ${printerId}`);
 
       if (queuePosition !== null && queuePosition !== undefined) {
