@@ -33,6 +33,10 @@ export class User {
   @Column()
   passwordHash: string;
 
+  // Preferred UI language (e.g. "es", "pt-BR"); null = follow the browser
+  @Column({ type: "varchar", nullable: true, default: null })
+  language: string | null;
+
   @CreateDateColumn()
   createdAt: Date;
 

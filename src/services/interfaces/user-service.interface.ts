@@ -38,5 +38,7 @@ export interface IUserService<Entity = User> {
 
   setVerifiedById(userId: number, isVerified: boolean): Promise<void>;
 
+  setLanguageById(userId: number, language: string | null): Promise<User>;
+
   register(input: RegisterUserDto): Promise<Entity>;
 }
