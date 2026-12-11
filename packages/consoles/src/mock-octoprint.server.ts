@@ -167,7 +167,10 @@ if (!fs.existsSync(uploadsDir)) {
 // Clean up on startup
 cleanupUploads();
 
-const upload = multer({ dest: uploadsDir });
+const upload = multer({
+  dest: uploadsDir,
+  defParamCharset: "utf8",
+});
 
 const app = express();
 const server = http.createServer(app);
@@ -177,6 +180,8 @@ const wss = new WebSocketServer({ server });
 
 // Store all active connections for broadcasting
 const clients = new Map();
+const messageIntervals = new Set<NodeJS.Timeout>();
+let shuttingDown = false;
 
 // Zod schema for auth token
 const AuthSchema = z.object({
@@ -259,6 +264,7 @@ wss.on("connection", (ws) => {
     // Clear interval when connection closes
     if (messageInterval) {
       clearInterval(messageInterval);
+      messageIntervals.delete(messageInterval);
       messageInterval = null;
     }
     // Remove client from tracked clients
@@ -270,6 +276,7 @@ wss.on("connection", (ws) => {
     // Clear any existing interval
     if (messageInterval) {
       clearInterval(messageInterval);
+      messageIntervals.delete(messageInterval);
       messageInterval = null;
     }
 
@@ -283,12 +290,16 @@ wss.on("connection", (ws) => {
     // Function to send a message and schedule the next one
     const sendPeriodicMessage = () => {
       try {
+        if (messageInterval) {
+          messageIntervals.delete(messageInterval);
+        }
         if (ws.readyState === ws.OPEN) {
           ws.send(JSON.stringify(getCurrentMessage()));
           console.log(`[PORT ${port}] Periodic message sent to client (ID: ${clientId})`);
 
           // Schedule next message with randomized interval
           messageInterval = setTimeout(sendPeriodicMessage, getRandomizedInterval(baseInterval));
+          messageIntervals.add(messageInterval);
         } else {
           // Clear timeout if connection is closed
           console.log(`[PORT ${port}] Stopped periodic messages for client (ID: ${clientId})`);
@@ -303,6 +314,7 @@ wss.on("connection", (ws) => {
 
     // Initial send with randomized delay
     messageInterval = setTimeout(sendPeriodicMessage, getRandomizedInterval(baseInterval));
+    messageIntervals.add(messageInterval);
     return messageInterval;
   };
 });
@@ -470,23 +482,33 @@ server.listen(port, () => {
 });
 
 // Clean up on server shutdown
-process.on("SIGINT", () => {
-  console.log("\n[PORT ${port}] Received SIGINT signal (Ctrl+C). Shutting down gracefully...");
-  cleanupUploads();
-  server.close(() => {
-    console.log("[PORT ${port}] Server closed");
-    process.exit(0);
-  });
-});
+function shutdown(signal: "SIGINT" | "SIGTERM") {
+  if (shuttingDown) return;
+  shuttingDown = true;
 
-process.on("SIGTERM", () => {
-  console.log("\n[PORT ${port}] Received SIGTERM signal. Shutting down gracefully...");
+  console.log(`\n[PORT ${port}] Received ${signal}. Shutting down gracefully...`);
+
+  for (const interval of messageIntervals) {
+    clearTimeout(interval);
+  }
+  messageIntervals.clear();
+
+  for (const client of clients.values()) {
+    client.ws.terminate();
+  }
+  clients.clear();
+
   cleanupUploads();
-  server.close(() => {
-    console.log("[PORT ${port}] Server closed");
-    process.exit(0);
+  wss.close(() => {
+    server.close(() => {
+      console.log(`[PORT ${port}] Server closed`);
+      process.exit(0);
+    });
   });
-});
+}
+
+process.once("SIGINT", () => shutdown("SIGINT"));
+process.once("SIGTERM", () => shutdown("SIGTERM"));
 
 function cleanupUploads() {
   try {

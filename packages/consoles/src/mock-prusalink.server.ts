@@ -19,7 +19,10 @@ if (!fs.existsSync(uploadsDir)) {
 // Clean up on startup
 cleanupUploads();
 
-const upload = multer({ dest: uploadsDir });
+const upload = multer({ 
+  dest: uploadsDir,
+  defParamCharset: "utf8"
+});
 
 const app = express();
 const server = http.createServer(app);
