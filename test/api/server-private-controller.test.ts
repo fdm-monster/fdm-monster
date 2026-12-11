@@ -23,22 +23,19 @@ beforeAll(async () => {
 
 describe(ServerPrivateController.name, () => {
   it("should get client releases", async () => {
-    // TODO these dont work yet (octokit undici/native-fetch)
-    nock("https://api.github.com/")
+    const latestScope = nock("https://api.github.com/")
       .get("/repos/fdm-monster/fdm-monster-client-next/releases/latest")
       .reply(200, require("./test-data/github-releases-latest-client-slim-oct-2024.data.json"))
+    
+    const releasesScope = nock("https://api.github.com/")
       .get("/repos/fdm-monster/fdm-monster-client-next/releases")
       .reply(200, require("./test-data/github-releases-client-slim-oct-2024.data.json"));
 
-    expect(nock.activeMocks()).toHaveLength(2);
 
     const response = await request.get(getClientReleasesRoute).send();
     expectOkResponse(response);
-    // Technically speaking this should not query live data (but sadly octokit is not nock-compatible right now)
-    // expect(response.body.latest.tag_name).toEqual("1.6.3");
-
-    // TODO here you see the mock issue
-    expect(nock.activeMocks()).toHaveLength(2);
+    expect(latestScope.isDone()).toBe(true);
+    expect(releasesScope.isDone()).toBe(true);
   });
 
   it("should get update info", async () => {
