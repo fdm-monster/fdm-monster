@@ -25,12 +25,11 @@ describe(ServerPrivateController.name, () => {
   it("should get client releases", async () => {
     const latestScope = nock("https://api.github.com/")
       .get("/repos/fdm-monster/fdm-monster-client-next/releases/latest")
-      .reply(200, require("./test-data/github-releases-latest-client-slim-oct-2024.data.json"))
-    
+      .reply(200, require("./test-data/github-releases-latest-client-slim-oct-2024.data.json"));
+
     const releasesScope = nock("https://api.github.com/")
       .get("/repos/fdm-monster/fdm-monster-client-next/releases")
       .reply(200, require("./test-data/github-releases-client-slim-oct-2024.data.json"));
-
 
     const response = await request.get(getClientReleasesRoute).send();
     expectOkResponse(response);

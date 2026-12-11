@@ -32,7 +32,7 @@ describe(ServerReleaseService.name, () => {
 
     const latestScope = nock("https://api.github.com")
       .get("/repos/fdm-monster/fdm-monster/releases/latest")
-      .reply(200, githubReleasesResponse[0]);      
+      .reply(200, githubReleasesResponse[0]);
 
     await service.syncLatestRelease();
     expect(service.getState()).toMatchObject({
