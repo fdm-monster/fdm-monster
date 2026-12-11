@@ -256,6 +256,15 @@
         "code",
         "bug"
       ]
+    },
+    {
+      "login": "chepecarlos",
+      "name": "Jose Carlos Garcia Diaz",
+      "avatar_url": "https://avatars.githubusercontent.com/u/1410988?v=4",
+      "profile": "http://chepecarlos.com",
+      "contributions": [
+        "bug"
+      ]
     }
   ],
   "contributorsPerLine": 10,
