@@ -199,21 +199,29 @@ export class GCodeParser {
     });
 
     for await (const line of rl) {
-      if (linesRead >= this.maxHeaderLinesToRead && !inThumbnail) break;
-      linesRead++;
+      // Only lines outside thumbnail blocks count towards the header limit: PrusaSlicer writes several
+      // large thumbnails (QOI + PNG) that together span 1000+ lines before the last one starts.
+      if (!inThumbnail) {
+        if (linesRead >= this.maxHeaderLinesToRead) break;
+        linesRead++;
+      }
 
-      // PrusaSlicer thumbnail format
+      // PrusaSlicer thumbnail formats
       // Format 1: ; thumbnail begin 313x173 57100 (width x height dataLength)
       // Format 2: ; thumbnail begin 313x173 PNG (width x height format)
-      const thumbnailStart = line.match(/;\s*thumbnail begin (\d+)x(\d+)\s*(\w+)?/i);
+      // Format 3: ; thumbnail_QOI begin 313x173 28476 (PrusaSlicer 2.6+, format in the tag: PNG, JPG or QOI)
+      const thumbnailStart = line.match(/^;\s*thumbnail(?:_(PNG|JPG|JPEG|QOI))?\s+begin\s+(\d+)x(\d+)(?:\s+(\w+))?/i);
       if (thumbnailStart) {
         inThumbnail = true;
-        currentWidth = parseInt(thumbnailStart[1]);
-        currentHeight = parseInt(thumbnailStart[2]);
+        currentWidth = parseInt(thumbnailStart[2]);
+        currentHeight = parseInt(thumbnailStart[3]);
 
-        // Third parameter could be format (PNG/JPG/QOI) or data length (number)
-        const thirdParam = thumbnailStart[3];
-        if (thirdParam && /^(PNG|JPG|JPEG|QOI)$/i.test(thirdParam)) {
+        // Format from the tag, else the third parameter when it is a format (it can also be the data length)
+        const tagFormat = thumbnailStart[1];
+        const thirdParam = thumbnailStart[4];
+        if (tagFormat) {
+          currentFormat = tagFormat.toUpperCase();
+        } else if (thirdParam && /^(PNG|JPG|JPEG|QOI)$/i.test(thirdParam)) {
           currentFormat = thirdParam.toUpperCase();
         } else {
           // If it's a number or not specified, default to PNG
@@ -225,7 +233,7 @@ export class GCodeParser {
       }
 
       if (inThumbnail) {
-        if (line.match(/;\s*thumbnail end/i)) {
+        if (line.match(/^;\s*thumbnail(?:_\w+)?\s+end/i)) {
           let base64Data = thumbnailData.join("");
           let format = currentFormat.toUpperCase();
 
