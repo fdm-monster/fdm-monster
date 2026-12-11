@@ -207,6 +207,23 @@ describe("FileStorageController", () => {
       }
     });
 
+    it("should keep non-ASCII characters in file names", async () => {
+      const names = [
+        "Araña_PLA_1h.gcode",
+        "Logo_Señor_de_los_Anillos.gcode",
+        "Moño café ÁÉÍÓÚ ü.gcode",
+        "钥匙扣.gcode",
+        "rocket 🚀.gcode",
+      ];
+
+      for (const name of names) {
+        const res = await uploadFile(name, SIMPLE_GCODE);
+        expectOkResponse(res);
+        expect(res.body.fileName).toBe(name);
+        expect(uploadedFilenames.has(name)).toBe(true);
+      }
+    });
+
     it("should include metadata in response", async () => {
       const res = await uploadFile("metadata-test.gcode", SIMPLE_GCODE);
 

@@ -98,6 +98,9 @@ export class MulterService {
 
   getMulterFileFilter(storeAsFile = true) {
     return multer({
+      // Browsers and slicers send the multipart filename as raw UTF-8 without an explicit charset;
+      // multer's default (latin1) turns "Araña.gcode" into "AraÃ±a.gcode".
+      defParamCharset: "utf8",
       storage: storeAsFile
         ? diskStorage({
             destination: join(getMediaPath(), AppConstants.defaultFileUploadsStorage),
