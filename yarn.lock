@@ -381,7 +381,7 @@ __metadata:
     multer: "npm:2.5.0"
     nock: "npm:15.0.7"
     octokit: "npm:5.0.5"
-    openapi3-ts: "npm:4.6.2"
+    openapi3-ts: "npm:4.6.3"
     passport: "npm:0.7.0"
     passport-anonymous: "npm:1.0.1"
     passport-jwt: "npm:4.0.1"
@@ -5330,12 +5330,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"openapi3-ts@npm:4.6.2":
-  version: 4.6.2
-  resolution: "openapi3-ts@npm:4.6.2"
+"openapi3-ts@npm:4.6.3":
+  version: 4.6.3
+  resolution: "openapi3-ts@npm:4.6.3"
   dependencies:
     yaml: "npm:^2.9.1"
-  checksum: 10c0/9e6b58e1f6cef98d4252ee903755f1efe8e39fff23b79358a38e2f192f23579bd1949b93fd2080900940fc947ecd7693b7b1da377008226dffca3f9d856d3a3b
+  checksum: 10c0/8d90d8fabc26537f25c7387659fd07bd11b85b57c5383bfd17db20976514143a28eb868990f72eeebb8fff14c44d2e8fc1daf009309be822010644f84e2aa756
   languageName: node
   linkType: hard
 
