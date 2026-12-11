@@ -10,7 +10,7 @@ import { PrinterCache } from "@/state/printer.cache";
 import type { ILoggerFactory } from "@/handlers/logger-factory";
 import { LoggerService } from "@/handlers/logger";
 import { ParamId } from "@/middleware/param-converter.middleware";
-import { NotFoundException } from "@/exceptions/runtime.exceptions";
+import { BadRequestException, NotFoundException } from "@/exceptions/runtime.exceptions";
 
 @route(AppConstants.apiRoute + "/print-queue")
 @before([authenticate(), authorizeRoles([ROLES.ADMIN, ROLES.OPERATOR])])
@@ -307,6 +307,34 @@ export class PrintQueueController {
     } catch (error) {
       this.logger.error(`Failed to create job from file ${fileStorageId}: ${error}`);
       res.status(500).send({ error: "Failed to create job from file" });
+    }
+  }
+
+  @POST()
+  @route("/:printerId/copies/:jobId")
+  @before([ParamId("printerId"), ParamId("jobId")])
+  async addCopies(req: Request, res: Response) {
+    const printerId = req.local.printerId;
+    const jobId = req.local.jobId;
+    const count = req.body?.count === undefined ? 1 : Number(req.body.count);
+
+    try {
+      const jobIds = await this.printQueueService.addCopiesToQueue(printerId, jobId, count);
+      res.send({ printerId, jobIds });
+    } catch (error) {
+      if (error instanceof BadRequestException) {
+        res.status(400).send({ error: "Invalid copies", message: error.message });
+        return;
+      }
+      if (error instanceof NotFoundException) {
+        res.status(404).send({ error: "Not found", message: error.message });
+        return;
+      }
+      this.logger.error(`Failed to add copies of job ${jobId} to printer ${printerId}: ${error}`);
+      res.status(500).send({
+        error: "Failed to add copies to queue",
+        message: error instanceof Error ? error.message : "Unknown error",
+      });
     }
   }
 
