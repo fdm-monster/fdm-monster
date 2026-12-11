@@ -211,6 +211,23 @@ export class FileStorageService implements IFileStorageService {
     return null;
   }
 
+  /**
+   * Resolves a stored file for download. Unlike findFilePath (prefix match), the id must match the stored
+   * file name exactly, so a partial id never returns another file.
+   */
+  async getFileForDownload(fileStorageId: string): Promise<{ filePath: string; fileName: string } | null> {
+    const filePath = await this.findFilePath(fileStorageId);
+    if (!filePath) return null;
+
+    const storedName = basename(filePath);
+    if (storedName !== fileStorageId && storedName !== fileStorageId + extname(storedName)) {
+      return null;
+    }
+
+    const metadata = await this.loadMetadata(fileStorageId);
+    return { filePath, fileName: metadata?._originalFileName || storedName };
+  }
+
   async fileExists(fileStorageId: string): Promise<boolean> {
     const filePath = await this.findFilePath(fileStorageId);
     return filePath !== null;

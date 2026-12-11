@@ -177,6 +177,26 @@ export class FileStorageController {
   }
 
   @GET()
+  @route("/:fileStorageId/download")
+  async downloadFile(req: Request, res: Response) {
+    const { fileStorageId } = req.params as { fileStorageId: string };
+
+    const file = await this.fileStorageService.getFileForDownload(fileStorageId);
+    if (!file) {
+      res.status(404).send({ error: "File not found" });
+      return;
+    }
+
+    // res.download writes Content-Disposition with an RFC 5987 filename* so non-ASCII names survive
+    res.download(file.filePath, file.fileName, { dotfiles: "allow" }, (error) => {
+      if (error && !res.headersSent) {
+        this.logger.error(`Failed to download file ${fileStorageId}: ${error}`);
+        res.status(500).send({ error: "Failed to download file" });
+      }
+    });
+  }
+
+  @GET()
   @route("/:fileStorageId/thumbnail/:index")
   async getThumbnailByIndex(req: Request, res: Response) {
     const { fileStorageId, index } = req.params as { fileStorageId: string; index: string };
