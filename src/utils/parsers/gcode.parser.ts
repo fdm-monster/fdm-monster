@@ -4,6 +4,7 @@ import { createReadStream } from "node:fs";
 import { GCodeMetadata } from "@/entities/print-job.entity";
 import { convertQoiToPng } from "../bgcode/bgcode-thumbnail.parser";
 import { ParsedThumbnail } from "./parser.types";
+import { extractFilamentColors, extractUsedFilamentTypes, sumFilamentUsage } from "./filament-slots.util";
 
 interface GCodeParseResult {
   raw: {
@@ -19,7 +20,9 @@ interface GCodeParseResult {
  */
 export class GCodeParser {
   private readonly maxHeaderLinesToRead = 500; // Read from start
-  private readonly maxFooterLinesToRead = 500; // Read from end
+  // Read from end. PrusaSlicer writes the summary ("; filament used [g] = ...") right before its config block,
+  // which can be 25KB+ long for MMU profiles, so a line based estimate is not enough.
+  private readonly maxFooterBytesToRead = 64 * 1024;
 
   async parse(filePath: string): Promise<GCodeParseResult> {
     const stats = await fs.stat(filePath);
@@ -38,16 +41,18 @@ export class GCodeParser {
       nozzleDiameterMm: this.parseFloat(metadata.nozzle_diameter),
       filamentDiameterMm: this.parseFloat(metadata.filament_diameter),
       filamentDensityGramsCm3: this.parseFloat(metadata.filament_density),
-      filamentUsedMm: this.parseFloat(metadata.filament_used_mm),
-      filamentUsedCm3: this.parseFloat(metadata.filament_used_cm3),
-      filamentUsedGrams: this.parseFloat(metadata.filament_used_g),
-      totalFilamentUsedGrams: this.parseFloat(metadata.total_filament_used_g || metadata.filament_used_g),
+      filamentUsedMm: sumFilamentUsage(metadata.filament_used_mm),
+      filamentUsedCm3: sumFilamentUsage(metadata.filament_used_cm3),
+      filamentUsedGrams: sumFilamentUsage(metadata.filament_used_g),
+      totalFilamentUsedGrams:
+        this.parseFloat(metadata.total_filament_used_g) ?? sumFilamentUsage(metadata.filament_used_g),
       layerHeight: this.parseFloat(metadata.layer_height),
       firstLayerHeight: this.parseFloat(metadata.first_layer_height || metadata.initial_layer_height),
       bedTemperature: this.parseFloat(metadata.bed_temperature || metadata.first_layer_bed_temperature),
       nozzleTemperature: this.parseFloat(metadata.temperature || metadata.first_layer_temperature),
       fillDensity: metadata.fill_density || null,
-      filamentType: metadata.filament_type || null,
+      filamentType: extractUsedFilamentTypes(metadata),
+      filamentColors: extractFilamentColors(metadata, metadata.generated_by),
       printerModel: metadata.printer_model || metadata.printer_name || null,
       slicerVersion: metadata.generated_by || metadata.slicer_version || null,
       maxLayerZ: this.parseFloat(metadata.max_layer_z),
@@ -110,9 +115,8 @@ export class GCodeParser {
     const stats = await fs.stat(filePath);
     const fileSize = stats.size;
 
-    // Estimate bytes to read (assume ~50 bytes per line avg)
-    const estimatedBytes = this.maxFooterLinesToRead * 50;
-    const startPosition = Math.max(0, fileSize - estimatedBytes);
+    const estimatedBytes = Math.min(this.maxFooterBytesToRead, fileSize);
+    const startPosition = fileSize - estimatedBytes;
 
     const fileHandle = await fs.open(filePath, "r");
     try {

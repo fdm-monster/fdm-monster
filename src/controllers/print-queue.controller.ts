@@ -11,6 +11,7 @@ import type { ILoggerFactory } from "@/handlers/logger-factory";
 import { LoggerService } from "@/handlers/logger";
 import { ParamId } from "@/middleware/param-converter.middleware";
 import { NotFoundException } from "@/exceptions/runtime.exceptions";
+import { extractThumbnailsFromMetadata } from "@/utils/thumbnail.util";
 
 @route(AppConstants.apiRoute + "/print-queue")
 @before([authenticate(), authorizeRoles([ROLES.ADMIN, ROLES.OPERATOR])])
@@ -40,17 +41,47 @@ export class PrintQueueController {
 
       const [jobs, totalCount] = await this.printQueueService.getGlobalQueuePaged(page, pageSize);
 
-      const queueItems = jobs.map((job) => ({
-        jobId: job.id,
-        fileName: job.fileName,
-        printerId: job.printerId,
-        printerName: job.printerName || job.printer?.name,
-        queuePosition: job.queuePosition,
-        status: job.status,
-        createdAt: job.createdAt,
-        estimatedTimeSeconds: (job.metadata as any)?.gcodePrintTimeSeconds,
-        filamentGrams: (job.metadata as any)?.filamentUsedGrams,
-      }));
+      // Jobs keep a metadata snapshot from when they were created, which may predate color extraction;
+      // the stored file's (possibly re-analyzed) metadata gives colors and thumbnails, loaded once per file.
+      const fileMetadata = new Map<string, Promise<any | null>>();
+      const fileMetadataOf = (job: (typeof jobs)[number]): Promise<any | null> => {
+        if (!job.fileStorageId) return Promise.resolve(null);
+        if (!fileMetadata.has(job.fileStorageId)) {
+          fileMetadata.set(
+            job.fileStorageId,
+            this.fileStorageService.loadMetadata(job.fileStorageId).catch(() => null),
+          );
+        }
+        return fileMetadata.get(job.fileStorageId)!;
+      };
+      const filamentColorsOf = (job: (typeof jobs)[number], metadata: any): string[] | null => {
+        const own = (job.metadata as any)?.filamentColors;
+        if (Array.isArray(own) && own.length) return own;
+        return Array.isArray(metadata?.filamentColors) && metadata.filamentColors.length
+          ? metadata.filamentColors
+          : null;
+      };
+
+      const queueItems = await Promise.all(
+        jobs.map(async (job) => {
+          const metadata = await fileMetadataOf(job);
+          return {
+            jobId: job.id,
+            fileName: job.fileName,
+            printerId: job.printerId,
+            printerName: job.printerName || job.printer?.name,
+            queuePosition: job.queuePosition,
+            status: job.status,
+            createdAt: job.createdAt,
+            estimatedTimeSeconds: (job.metadata as any)?.gcodePrintTimeSeconds,
+            filamentGrams: (job.metadata as any)?.filamentUsedGrams,
+            filamentColors: filamentColorsOf(job, metadata),
+            filamentType: (job.metadata as any)?.filamentType ?? null,
+            fileStorageId: job.fileStorageId ?? null,
+            thumbnails: extractThumbnailsFromMetadata(metadata),
+          };
+        }),
+      );
 
       res.send({
         items: queueItems,

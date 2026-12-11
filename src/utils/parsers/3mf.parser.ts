@@ -4,6 +4,7 @@ import AdmZip from "adm-zip";
 import { ThreeMFMetadata } from "@/entities/print-job.entity";
 import { ParsedThumbnail } from "./parser.types";
 import { getImageDimensions } from "../image-dimensions";
+import { extractFilamentColors, extractPlateFilamentColors } from "./filament-slots.util";
 
 interface ThreeMFParseResult {
   raw: {
@@ -44,7 +45,7 @@ export class ThreeMFParser {
     }
 
     // Check for multi-plate structure (Bambu Lab)
-    const plates = this.extractPlates(zipEntries);
+    const plates = this.extractPlates(zipEntries, this.extractPlateColors(zipEntries));
     const isMultiPlate = plates.length > 1;
 
     // Extract thumbnails
@@ -141,6 +142,7 @@ export class ThreeMFParser {
       slicerVersion: topLevelSlicerVersion,
       maxLayerZ: topLevelMaxZ,
       totalLayers: topLevelLayers,
+      filamentColors: this.extractTopLevelColors(plates, zipEntries),
       thumbnails:
         thumbnails.length > 0
           ? thumbnails.map((t) => ({
@@ -216,7 +218,58 @@ export class ThreeMFParser {
     return metadata;
   }
 
-  private extractPlates(zipEntries: AdmZip.IZipEntry[]): NonNullable<ThreeMFMetadata["plates"]> {
+  /**
+   * Colors of the filaments used per plate, from Bambu Studio / OrcaSlicer slice info (sliced files only).
+   */
+  private extractPlateColors(zipEntries: AdmZip.IZipEntry[]): Map<number, string[]> {
+    const sliceInfo = zipEntries.find((e) => e.entryName === "Metadata/slice_info.config");
+    return sliceInfo ? extractPlateFilamentColors(sliceInfo.getData().toString("utf8")) : new Map();
+  }
+
+  /**
+   * Colors used by the whole file: the union of the plate colors when the file is sliced, otherwise the
+   * filament colors configured in the project (Bambu Studio / OrcaSlicer or PrusaSlicer project settings).
+   */
+  private extractTopLevelColors(
+    plates: NonNullable<ThreeMFMetadata["plates"]>,
+    zipEntries: AdmZip.IZipEntry[],
+  ): string[] | null {
+    const plateColors = plates.flatMap((p) => p.filamentColors ?? []);
+    if (plateColors.length > 0) {
+      return [...new Set(plateColors)];
+    }
+
+    const projectSettings = zipEntries.find((e) => e.entryName === "Metadata/project_settings.config");
+    if (projectSettings) {
+      try {
+        const settings = JSON.parse(projectSettings.getData().toString("utf8"));
+        const join = (value: unknown) => (Array.isArray(value) ? value.join(";") : undefined);
+        return extractFilamentColors(
+          { filament_colour: join(settings.filament_colour), extruder_colour: join(settings.extruder_colour) },
+          settings.slicer ?? "BambuStudio",
+        );
+      } catch {
+        return null;
+      }
+    }
+
+    const prusaConfig = zipEntries.find((e) => e.entryName === "Metadata/Slic3r_PE.config");
+    if (prusaConfig) {
+      const config: Record<string, string> = {};
+      for (const line of prusaConfig.getData().toString("utf8").split("\n")) {
+        const match = line.match(/^;\s*(filament_colour|extruder_colour)\s*=\s*(.*)$/);
+        if (match) config[match[1]] = match[2].trim();
+      }
+      return extractFilamentColors(config, "PrusaSlicer");
+    }
+
+    return null;
+  }
+
+  private extractPlates(
+    zipEntries: AdmZip.IZipEntry[],
+    plateColors: Map<number, string[]> = new Map(),
+  ): NonNullable<ThreeMFMetadata["plates"]> {
     const plates: NonNullable<ThreeMFMetadata["plates"]> = [];
 
     // Look for Bambu Lab plate structure (but not .gcode.md5 files)
@@ -308,6 +361,7 @@ export class ThreeMFParser {
         fillDensity: metadata.sparse_infill_density || metadata.infill_density || metadata.fill_density || null,
         filamentType: metadata.filament_type || null,
         printerModel: metadata.printer_model || null,
+        filamentColors: plateColors.get(plateNumber) ?? null,
         objects: [],
         thumbnails:
           plateThumbnails.length > 0
