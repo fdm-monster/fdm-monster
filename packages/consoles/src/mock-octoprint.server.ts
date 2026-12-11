@@ -493,17 +493,16 @@ function shutdown(signal: "SIGINT" | "SIGTERM") {
   }
   messageIntervals.clear();
 
-  for (const client of clients.values()) {
-    client.ws.terminate();
+  server.close();
+  for (const client of wss.clients) {
+    client.terminate();
   }
   clients.clear();
 
   cleanupUploads();
   wss.close(() => {
-    server.close(() => {
-      console.log(`[PORT ${port}] Server closed`);
-      process.exit(0);
-    });
+    console.log(`[PORT ${port}] Server closed`);
+    process.exit(0);
   });
 }
 
