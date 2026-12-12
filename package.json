@@ -83,7 +83,7 @@
     "jsonwebtoken": "9.0.3",
     "mqtt": "5.16.1",
     "multer": "2.5.0",
-    "octokit": "5.0.5",
+    "octokit": "5.0.7",
     "passport": "0.7.0",
     "passport-anonymous": "1.0.1",
     "passport-jwt": "4.0.1",
