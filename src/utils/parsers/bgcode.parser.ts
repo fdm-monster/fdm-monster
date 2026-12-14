@@ -17,6 +17,7 @@ import {
 } from "../bgcode/bgcode.types";
 import { processThumbnail } from "../bgcode/bgcode-thumbnail.parser";
 import { ParsedThumbnail } from "./parser.types";
+import { extractFilamentColors } from "./filament-slots.util";
 
 interface BGCodeParseResult {
   raw: {
@@ -103,6 +104,7 @@ export class BGCodeParser {
         filamentType: isMmu
           ? this.parseStringArray(metadata.filament_type, ";")
           : this.parseFirstCsvValue(metadata.filament_type),
+        filamentColors: extractFilamentColors(metadata, metadata.producer),
         printerModel: metadata.printer_model || null,
         slicerVersion: metadata.producer || null,
         maxLayerZ: this.parseFloat(metadata.max_layer_z),

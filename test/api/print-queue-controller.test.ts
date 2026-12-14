@@ -32,6 +32,11 @@ describe("PrintQueueController", () => {
       getFileSize: vi.fn().mockReturnValue(1024),
       readFile: vi.fn().mockReturnValue(Buffer.from("; mock gcode\nG28\n")),
       readFileStream: vi.fn().mockReturnValue(Readable.from([Buffer.from("; test gcode\nG28\n")])),
+      loadMetadata: vi
+        .fn()
+        .mockImplementation(async (id: string) =>
+          id === "colored-file" ? { filamentColors: ["#FF0000", "#00FF00"] } : null,
+        ),
     };
 
     const { request, container } = await setupTestApp(
@@ -106,6 +111,44 @@ describe("PrintQueueController", () => {
       expect(queueItem.printerId).toBe(printer.id);
       expect(queueItem.status).toBe("QUEUED");
       expect(queueItem.queuePosition).toBeGreaterThanOrEqual(0);
+    });
+    it("should include filament colors from the job metadata", async () => {
+      const printer = await createTestPrinter(testRequest);
+      const job = await printJobService.createPendingJob(printer.id, "colors-own.gcode", {
+        fileName: "colors-own.gcode",
+        fileFormat: "gcode",
+        filamentColors: ["#123456"],
+        filamentType: "PLA;PETG",
+      } as any);
+      await printQueueService.addToQueue(printer.id, job.id);
+
+      const res = await testRequest.get(`${baseRoute}?page=1&pageSize=50`).set("Accept", "application/json");
+
+      const queueItem = res.body.items.find((item: any) => item.jobId === job.id);
+      expect(queueItem.filamentColors).toEqual(["#123456"]);
+      expect(queueItem.filamentType).toBe("PLA;PETG");
+    });
+
+    it("should fall back to the stored file colors when the job has none", async () => {
+      const printer = await createTestPrinter(testRequest);
+      const job = await printJobService.createPendingJob(printer.id, "colors-file.gcode", {
+        fileName: "colors-file.gcode",
+        fileFormat: "gcode",
+      } as any);
+      job.fileStorageId = "colored-file";
+      await printJobService.updateJob(job);
+      const other = await printJobService.createPendingJob(printer.id, "colors-none.gcode", {
+        fileName: "colors-none.gcode",
+        fileFormat: "gcode",
+      } as any);
+      await printQueueService.addToQueue(printer.id, job.id);
+      await printQueueService.addToQueue(printer.id, other.id);
+
+      const res = await testRequest.get(`${baseRoute}?page=1&pageSize=50`).set("Accept", "application/json");
+
+      expect(res.body.items.find((item: any) => item.jobId === job.id).filamentColors).toEqual(["#FF0000", "#00FF00"]);
+      expect(res.body.items.find((item: any) => item.jobId === job.id).fileStorageId).toBe("colored-file");
+      expect(res.body.items.find((item: any) => item.jobId === other.id).filamentColors).toBeNull();
     });
   });
 

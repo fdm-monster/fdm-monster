@@ -10,7 +10,33 @@ import { PrinterCache } from "@/state/printer.cache";
 import type { ILoggerFactory } from "@/handlers/logger-factory";
 import { LoggerService } from "@/handlers/logger";
 import { ParamId } from "@/middleware/param-converter.middleware";
-import { NotFoundException } from "@/exceptions/runtime.exceptions";
+import { ConflictException, NotFoundException } from "@/exceptions/runtime.exceptions";
+import { extractThumbnailsFromMetadata } from "@/utils/thumbnail.util";
+import { validateInput } from "@/handlers/validators";
+import { z } from "zod";
+import { SNAPMAKER_U1_HEADS } from "@/services/moonraker/snapmaker-u1.util";
+
+const submitToPrinterSchema = z.object({
+  filamentMap: z
+    .object({
+      mapTable: z
+        .array(
+          z.tuple([
+            z.number().int().min(0).max(31),
+            z
+              .number()
+              .int()
+              .min(0)
+              .max(SNAPMAKER_U1_HEADS - 1),
+          ]),
+        )
+        .min(1),
+      bedLevel: z.boolean(),
+      flowCalibrate: z.boolean(),
+      timelapse: z.boolean(),
+    })
+    .nullish(),
+});
 
 @route(AppConstants.apiRoute + "/print-queue")
 @before([authenticate(), authorizeRoles([ROLES.ADMIN, ROLES.OPERATOR])])
@@ -40,17 +66,47 @@ export class PrintQueueController {
 
       const [jobs, totalCount] = await this.printQueueService.getGlobalQueuePaged(page, pageSize);
 
-      const queueItems = jobs.map((job) => ({
-        jobId: job.id,
-        fileName: job.fileName,
-        printerId: job.printerId,
-        printerName: job.printerName || job.printer?.name,
-        queuePosition: job.queuePosition,
-        status: job.status,
-        createdAt: job.createdAt,
-        estimatedTimeSeconds: (job.metadata as any)?.gcodePrintTimeSeconds,
-        filamentGrams: (job.metadata as any)?.filamentUsedGrams,
-      }));
+      // Jobs keep a metadata snapshot from when they were created, which may predate color extraction;
+      // the stored file's (possibly re-analyzed) metadata gives colors and thumbnails, loaded once per file.
+      const fileMetadata = new Map<string, Promise<any | null>>();
+      const fileMetadataOf = (job: (typeof jobs)[number]): Promise<any | null> => {
+        if (!job.fileStorageId) return Promise.resolve(null);
+        if (!fileMetadata.has(job.fileStorageId)) {
+          fileMetadata.set(
+            job.fileStorageId,
+            this.fileStorageService.loadMetadata(job.fileStorageId).catch(() => null),
+          );
+        }
+        return fileMetadata.get(job.fileStorageId)!;
+      };
+      const filamentColorsOf = (job: (typeof jobs)[number], metadata: any): string[] | null => {
+        const own = (job.metadata as any)?.filamentColors;
+        if (Array.isArray(own) && own.length) return own;
+        return Array.isArray(metadata?.filamentColors) && metadata.filamentColors.length
+          ? metadata.filamentColors
+          : null;
+      };
+
+      const queueItems = await Promise.all(
+        jobs.map(async (job) => {
+          const metadata = await fileMetadataOf(job);
+          return {
+            jobId: job.id,
+            fileName: job.fileName,
+            printerId: job.printerId,
+            printerName: job.printerName || job.printer?.name,
+            queuePosition: job.queuePosition,
+            status: job.status,
+            createdAt: job.createdAt,
+            estimatedTimeSeconds: (job.metadata as any)?.gcodePrintTimeSeconds,
+            filamentGrams: (job.metadata as any)?.filamentUsedGrams,
+            filamentColors: filamentColorsOf(job, metadata),
+            filamentType: (job.metadata as any)?.filamentType ?? null,
+            fileStorageId: job.fileStorageId ?? null,
+            thumbnails: extractThumbnailsFromMetadata(metadata),
+          };
+        }),
+      );
 
       res.send({
         items: queueItems,
@@ -310,15 +366,39 @@ export class PrintQueueController {
     }
   }
 
+  /**
+   * Tool -> tool head mapping for printers that support it (Snapmaker U1): loaded filaments, the file's
+   * tools and a suggested mapping. `{ supported: false }` for other printers.
+   */
+  @GET()
+  @route("/:printerId/filament-mapping/:jobId")
+  @before([ParamId("printerId"), ParamId("jobId")])
+  async getFilamentMapping(req: Request, res: Response) {
+    const printerId = req.local.printerId;
+    const jobId = req.local.jobId;
+
+    try {
+      res.send(await this.printQueueService.getFilamentMapping(printerId, jobId));
+    } catch (error) {
+      if (error instanceof NotFoundException) throw error;
+      this.logger.error(`Failed to get filament mapping for job ${jobId} on printer ${printerId}: ${error}`);
+      res.status(502).send({
+        error: "Could not read the filaments loaded in the printer",
+        message: error instanceof Error ? error.message : "Unknown error",
+      });
+    }
+  }
+
   @POST()
   @route("/:printerId/submit/:jobId")
   @before([ParamId("printerId"), ParamId("jobId")])
   async submitToPrinter(req: Request, res: Response) {
     const printerId = req.local.printerId;
     const jobId = req.local.jobId;
+    const { filamentMap } = await validateInput(req.body ?? {}, submitToPrinterSchema);
 
     try {
-      await this.printQueueService.submitToPrinter(printerId, jobId);
+      await this.printQueueService.submitToPrinter(printerId, jobId, filamentMap ?? undefined);
 
       res.send({
         message: "Job submitted to printer for printing",
@@ -326,6 +406,10 @@ export class PrintQueueController {
         jobId,
       });
     } catch (error) {
+      if (error instanceof ConflictException) {
+        res.status(409).send({ error: "Printer is busy", message: error.message });
+        return;
+      }
       this.logger.error(`Failed to submit job ${jobId} to printer ${printerId}: ${error}`);
       res.status(500).send({
         error: "Failed to submit job to printer",

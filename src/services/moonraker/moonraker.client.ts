@@ -1,4 +1,7 @@
 import { AxiosError, AxiosResponse } from "axios";
+import { WebSocket } from "ws";
+import { httpToWsUrl } from "@/utils/url.utils";
+import { normalizeUrl } from "@/utils/normalize-url";
 import type { ServerInfoDto } from "@/services/moonraker/dto/server/server-info.dto";
 import type { LoginDto } from "@/services/interfaces/login.dto";
 import type { ResultDto } from "./dto/rest/result.dto";
@@ -200,6 +203,63 @@ export class MoonrakerClient {
 
   async postPrintCancel(login: LoginDto) {
     return this.createClient(login).post<ResultDto<ActionResultDto>>(`printer/print/cancel`);
+  }
+
+  /**
+   * Snapmaker U1 printer object with the loaded filaments (not part of the known Klipper objects).
+   */
+  async getPrintTaskConfig(login: LoginDto) {
+    return this.createClient(login).get<ResultDto<{ status: { print_task_config?: Record<string, any> } }>>(
+      `printer/objects/query?print_task_config`,
+    );
+  }
+
+  /**
+   * Calls a JSON-RPC method over a short lived websocket connection, for methods that Moonraker forks only
+   * expose on the websocket (e.g. Snapmaker's `server.files.start_local_print`).
+   */
+  async callWebsocketRpc<R = any>(
+    login: LoginDto,
+    method: string,
+    params: Record<string, any>,
+    timeoutMs = 20000,
+  ): Promise<R> {
+    const httpUrl = normalizeUrl(login.printerURL);
+    const wsUrl = httpToWsUrl(httpUrl);
+    wsUrl.pathname = (new URL(httpUrl).pathname ?? "/").replace(/\/?$/, "/") + "websocket";
+    const headers: Record<string, string> = login.apiKey ? { "X-Api-Key": login.apiKey } : {};
+    const id = Math.floor(Math.random() * 1_000_000_000);
+
+    return await new Promise<R>((resolve, reject) => {
+      const socket = new WebSocket(wsUrl, { headers });
+      const finish = (error: Error | null, result?: R) => {
+        clearTimeout(timer);
+        socket.removeAllListeners();
+        socket.on("error", () => {});
+        socket.close();
+        if (error) reject(error);
+        else resolve(result as R);
+      };
+      const timer = setTimeout(() => finish(new Error(`Timeout waiting for ${method} response`)), timeoutMs);
+
+      socket.on("open", () => socket.send(JSON.stringify({ jsonrpc: "2.0", id, method, params })));
+      socket.on("error", (error) => finish(error instanceof Error ? error : new Error(String(error))));
+      socket.on("close", () => finish(new Error(`Websocket closed before ${method} responded`)));
+      socket.on("message", (data) => {
+        let message: any;
+        try {
+          message = JSON.parse(data.toString());
+        } catch {
+          return;
+        }
+        if (message?.id !== id) return;
+        if (message.error) {
+          finish(new Error(message.error.message ?? `${method} failed`));
+        } else {
+          finish(null, message.result);
+        }
+      });
+    });
   }
 
   async getMachineSystemInfo(login: LoginDto) {
