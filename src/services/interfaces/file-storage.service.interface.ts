@@ -2,7 +2,7 @@ export interface IFileStorageService {
   saveFile(file: Express.Multer.File, fileHash?: string): Promise<string>;
   getFile(fileStorageId: string): Promise<Buffer>;
   deleteFile(fileStorageId: string): Promise<void>;
-  getFilePath(fileStorageId: string): string;
+  getFilePath(fileStorageId: string): string | null;
   getFileSize(fileStorageId: string): number;
   calculateFileHash(filePath: string): Promise<string>;
   validateUniqueFilename(fileName: string): Promise<void>;
@@ -15,7 +15,6 @@ export interface IFileStorageService {
   ): Promise<void>;
   loadMetadata(fileStorageId: string): Promise<any | null>;
   hasMetadata(fileStorageId: string): Promise<boolean>;
-  getDeterministicId(fileHash: string, fileName: string): string;
   findDuplicateByOriginalFileName(originalFileName: string): Promise<{ fileStorageId: string; metadata: any } | null>;
   saveThumbnails(
     fileStorageId: string,
