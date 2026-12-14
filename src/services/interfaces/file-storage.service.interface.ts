@@ -3,7 +3,7 @@ export interface IFileStorageService {
   getFile(fileStorageId: string): Promise<Buffer>;
   deleteFile(fileStorageId: string): Promise<void>;
   getFilePath(fileStorageId: string): string | null;
-  getFileSize(fileStorageId: string): number;
+  getFileSizeOrThrow(fileStorageId: string): number;
   calculateFileHash(filePath: string): Promise<string>;
   validateUniqueFilename(fileName: string): Promise<void>;
   saveMetadata(

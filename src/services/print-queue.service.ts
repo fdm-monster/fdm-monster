@@ -340,8 +340,8 @@ export class PrintQueueService implements IPrintQueueService {
       }
       const printerApi = this.printerApiFactory.getById(printerId);
 
-      const fileSize = this.fileStorageService.getFileSize(fileStorageId);
-      const fileStream = this.fileStorageService.readFileStream(fileStorageId);
+      const fileSize = this.fileStorageService.getFileSizeOrThrow(fileStorageId);
+      const fileStream = this.fileStorageService.readFileStreamOrThrow(fileStorageId);
 
       this.logger.log(`Uploading file ${fileName} to printer ${printerId} and starting print`);
       await printerApi.uploadFile({
