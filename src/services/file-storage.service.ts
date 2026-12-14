@@ -217,7 +217,9 @@ export class FileStorageService implements IFileStorageService {
    */
   async getFileForDownload(fileStorageId: string): Promise<{ filePath: string; fileName: string } | null> {
     const filePath = await this.findFilePath(fileStorageId);
-    if (!filePath) return null;
+    if (!filePath) {
+      return null;
+    }
 
     const storedName = basename(filePath);
     if (storedName !== fileStorageId && storedName !== fileStorageId + extname(storedName)) {

@@ -187,13 +187,7 @@ export class FileStorageController {
       return;
     }
 
-    // res.download writes Content-Disposition with an RFC 5987 filename* so non-ASCII names survive
-    res.download(file.filePath, file.fileName, { dotfiles: "allow" }, (error) => {
-      if (error && !res.headersSent) {
-        this.logger.error(`Failed to download file ${fileStorageId}: ${error}`);
-        res.status(500).send({ error: "Failed to download file" });
-      }
-    });
+    res.download(file.filePath, file.fileName, { dotfiles: "allow" });
   }
 
   @GET()
