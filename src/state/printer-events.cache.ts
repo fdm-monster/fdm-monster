@@ -1,5 +1,5 @@
 import { KeyDiffCache } from "@/utils/cache/key-diff.cache";
-import { printerEvents, PrintersDeletedEvent } from "@/constants/event.constants";
+import { go3dEvent, printerEvents, PrintersDeletedEvent } from "@/constants/event.constants";
 import EventEmitter2 from "eventemitter2";
 import { WsMessage, messages, type OctoPrintEventDto } from "@/services/octoprint/dto/octoprint-event.dto";
 import { MR_WsMessage, type MoonrakerEventDto } from "@/services/moonraker/constants/moonraker-event.dto";
@@ -108,6 +108,7 @@ export class PrinterEventsCache extends KeyDiffCache<PrinterEventsCacheDto> {
     this.eventEmitter2.on(moonrakerEvent("*"), (e) => this.onMoonrakerSocketMessage(e));
     this.eventEmitter2.on(prusaLinkEvent("*"), (e) => this.onPrusaLinkPollMessage(e));
     this.eventEmitter2.on(bambuEvent("*"), (e) => this.onBambuSocketMessage(e));
+    this.eventEmitter2.on(go3dEvent("*"), (e) => this.onGo3DSocketMessage(e));
     this.eventEmitter2.on(printerEvents.printersDeleted, this.handlePrintersDeleted.bind(this));
   }
 
@@ -264,6 +265,43 @@ export class PrinterEventsCache extends KeyDiffCache<PrinterEventsCacheDto> {
       } else if (["Stopped", "Error"].includes(state) && filename) {
         await this.printJobService.markFailed(printerId, filename, state);
       }
+    }
+  }
+
+  private async onGo3DSocketMessage(e: { event: string; payload?: any; printerId?: number }) {
+    const printerId = e.printerId;
+    if (!printerId || e.event !== messages.current) {
+      return;
+    }
+
+    await this.setEvent(printerId, messages.current, e.payload);
+    const payload = e.payload as any;
+    const state = payload?.state?.text;
+    const filename = payload?.job?.file?.path;
+    const completion = payload?.progress?.completion;
+    if (!filename) {
+      return;
+    }
+
+    if (state === "printing") {
+      const printerName = await this.getPrinterName(printerId);
+      const job = await this.printJobService.markStarted(printerId, filename, printerName);
+      if (job) {
+        await this.printerThumbnailCache.handleJobStarted(printerId, job.id);
+      }
+    }
+    if (typeof completion === "number") {
+      await this.printJobService.markProgress(printerId, filename, completion);
+    }
+    if (state === "completed") {
+      const job = await this.printJobService.markFinished(printerId, filename);
+      if (job) {
+        await this.printerThumbnailCache.handleJobCompleted(printerId, job.id);
+      }
+    } else if (state === "canceled") {
+      await this.printJobService.markFailed(printerId, filename, "Cancelled");
+    } else if (state === "error") {
+      await this.printJobService.markFailed(printerId, filename, "Error");
     }
   }
 

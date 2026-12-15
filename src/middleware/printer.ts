@@ -3,7 +3,8 @@ import { DITokens } from "@/container.tokens";
 import type { NextFunction, Request, Response } from "express";
 import { PrinterCache } from "@/state/printer.cache";
 import { OctoprintApi } from "@/services/octoprint.api";
-import { MoonrakerType, OctoprintType, PrusaLinkType, BambuType } from "@/services/printer-api.interface";
+import { MoonrakerType, OctoprintType, PrusaLinkType, BambuType, Go3DType } from "@/services/printer-api.interface";
+import { Go3DApi } from "@/services/go-3d.api";
 import { MoonrakerApi } from "@/services/moonraker.api";
 import { SettingsStore } from "@/state/settings.store";
 import { PrusaLinkApi } from "@/services/prusa-link/prusa-link.api";
@@ -65,6 +66,14 @@ export const printerResolveMiddleware = (key = "id") => {
           bambuInstance.setPrinterId(printerId);
           req.container.register({
             [printerApiToken]: bambuEnabled ? asValue(bambuInstance) : asValue(undefined),
+          });
+          break;
+        }
+        case Go3DType: {
+          const go3dInstance = req.container.resolve<Go3DApi>(DITokens.go3DApi);
+          go3dInstance.setPrinterId(printerId);
+          req.container.register({
+            [printerApiToken]: asValue(go3dInstance),
           });
           break;
         }

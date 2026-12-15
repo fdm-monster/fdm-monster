@@ -38,6 +38,10 @@ export class Go3DApi implements IPrinterApi {
     this.logger.debug("Constructed Go3D API client", this.logMeta());
   }
 
+  setPrinterId(printerId: number) {
+    this.printerId = printerId;
+  }
+
   get type(): PrinterType {
     return Go3DType;
   }
