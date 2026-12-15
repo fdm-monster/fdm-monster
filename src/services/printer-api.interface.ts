@@ -23,15 +23,22 @@ export const OctoprintType = 0;
 export const MoonrakerType = 1;
 export const PrusaLinkType = 2;
 export const BambuType = 3;
+export const Go3DType = 4;
 
 export enum PrinterTypesEnum {
   Octoprint = 0,
   Moonraker = 1,
   PrusaLink = 2,
   Bambu = 3,
+  Go3D = 4
 }
 
-export type PrinterType = typeof OctoprintType | typeof MoonrakerType | typeof PrusaLinkType | typeof BambuType;
+export type PrinterType =
+  typeof OctoprintType
+  | typeof MoonrakerType
+  | typeof PrusaLinkType
+  | typeof BambuType
+  | typeof Go3DType;
 
 export interface FdmCurrentMessageDto {
   progress: {

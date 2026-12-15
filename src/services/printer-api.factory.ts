@@ -4,6 +4,7 @@ import {
   PrusaLinkType,
   BambuType,
   type IPrinterApi,
+  Go3DType,
 } from "@/services/printer-api.interface";
 import { DITokens } from "@/container.tokens";
 import type { LoginDto } from "@/services/interfaces/login.dto";
@@ -11,7 +12,7 @@ import { PrinterCache } from "@/state/printer.cache";
 import { CradleService } from "./core/cradle.service";
 
 export class PrinterApiFactory {
-  constructor(private readonly cradleService: CradleService) {}
+  constructor(private readonly cradleService: CradleService) { }
 
   getById(id: number): IPrinterApi {
     const printerCache = this.cradleService.resolve<PrinterCache>(DITokens.printerCache);
@@ -36,6 +37,8 @@ export class PrinterApiFactory {
       printerApi = this.cradleService.resolve<IPrinterApi>(DITokens.prusaLinkApi);
     } else if (login.printerType === BambuType) {
       printerApi = this.cradleService.resolve<IPrinterApi>(DITokens.bambuApi);
+    } else if (login.printerType === Go3DType) {
+      printerApi = this.cradleService.resolve<IPrinterApi>(DITokens.go3DApi);
     } else {
       throw new Error("PrinterType is unknown, cant pick the right socket adapter");
     }

@@ -72,6 +72,7 @@ import { PrintJobService } from "@/services/orm/print-job.service";
 import { FileAnalysisService } from "@/services/file-analysis.service";
 import { PrintJobAnalysisTask } from "@/tasks/print-job-analysis.task";
 import { PrintFileDownloaderService } from "@/services/print-file-downloader.service";
+import { Go3DClient } from "./services/go3d/go3d.client";
 
 export function configureContainer() {
   const container = createContainer({
@@ -157,6 +158,9 @@ export function configureContainer() {
     [di.bambuClient]: asClass(BambuClient).transient(), // Transient for multi-printer support
     [di.bambuFtpAdapter]: asClass(BambuFtpAdapter).transient(),
     [di.bambuMqttAdapter]: asClass(BambuMqttAdapter).transient(),
+    [di.go3DApi]: asClass(Go3DApi).transient(),
+    [di.go3DClient]: asClass(Go3DClient).transient(),
+    [di.go3DNatsAdapter]: asClass(Go3DNatsAdapter).transient(),
     [di.batchCallService]: asClass(BatchCallService).singleton(),
 
     [di.floorStore]: asClass(FloorStore).singleton(),
