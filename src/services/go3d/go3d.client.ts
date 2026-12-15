@@ -23,6 +23,21 @@ export class Go3DClient {
     this.logger = loggerFactory(Go3DClient.name);
   }
 
+  async getHealth(login: LoginDto): Promise<{ status?: string; version?: string }> {
+    const response = await this.createAnonymousClient(login.printerURL).get("api/health", {
+      headers: login.apiKey ? { "X-Api-Key": login.apiKey } : undefined,
+    });
+    return response.data ?? {};
+  }
+
+  async postPrintControl(login: LoginDto, action: "pause" | "resume" | "cancel"): Promise<void> {
+    await this.createAnonymousClient(login.printerURL, (builder) => {
+      if (login.apiKey) {
+        builder.withHeaders({ "X-Api-Key": login.apiKey });
+      }
+    }).post(`api/print-control/${action}`);
+  }
+
   async uploadFileAsMultiPart(
     login: LoginDto,
     stream: Readable,
@@ -56,6 +71,7 @@ export class Go3DClient {
           .withHeaders({
             ...formData.getHeaders(),
             "Content-Length": result.toString(),
+            ...(login.apiKey ? { "X-Api-Key": login.apiKey } : {}),
           })
           .withOnUploadProgress((p) => {
             if (progressToken) {

@@ -18,16 +18,16 @@ export class Go3DApi implements IPrinterApi {
     private printerId?: number;
 
     constructor(
-        bambuClient: Go3DClient,
+            go3DClient: Go3DClient,
         printerLogin: LoginDto,
         printerSocketStore: PrinterSocketStore,
         loggerFactory: ILoggerFactory,
     ) {
         this.logger = loggerFactory(Go3DApi.name);
-        this.client = bambuClient;
+        this.client = go3DClient;
         this.printerLogin = printerLogin;
         this.printerSocketStore = printerSocketStore;
-        this.logger.debug("Constructed Bambu API client", this.logMeta());
+        this.logger.debug("Constructed Go3D API client", this.logMeta());
     }
 
     get type(): PrinterType {
@@ -36,53 +36,53 @@ export class Go3DApi implements IPrinterApi {
     set login(login: LoginDto) {
         this.printerLogin = login;
     }
-    getVersion(): Promise<string> {
-        // throw new Error("Method not implemented.");
-        return Promise.resolve("1.0");
+    async getVersion(): Promise<string> {
+        const response = await this.client.getHealth(this.printerLogin);
+        return response.version ?? "1.0";
     }
-    validateConnection(): Promise<void> {
+    async validateConnection(): Promise<void> {
         this.logger.debug("Validating Go3D connection", this.logMeta());
-
-        return Promise.resolve();
+        await this.client.getHealth(this.printerLogin);
     }
-    connect(): Promise<void> {
-        throw new Error("Method not implemented.");
+    async connect(): Promise<void> {
+        await this.validateConnection();
     }
     disconnect(): Promise<void> {
-        throw new Error("Method not implemented.");
+        return Promise.resolve();
     }
     restartServer(): Promise<void> {
-        throw new Error("Method not implemented.");
+        return Promise.reject(new Error("Method not supported"));
     }
     restartHost(): Promise<void> {
-        throw new Error("Method not implemented.");
+        return Promise.reject(new Error("Method not supported"));
     }
     restartPrinterFirmware(): Promise<void> {
-        throw new Error("Method not implemented.");
+        return Promise.reject(new Error("Method not supported"));
     }
-    startPrint(path: string): Promise<void> {
-        throw new Error("Method not implemented.");
+    async startPrint(_path: string): Promise<void> {
+        // Go3D starts printing in the upload command. Reject direct restarts.
+        return Promise.reject(new Error("Start print is only supported through file upload"));
     }
-    pausePrint(): Promise<void> {
-        throw new Error("Method not implemented.");
+    async pausePrint(): Promise<void> {
+        await this.client.postPrintControl(this.printerLogin, "pause");
     }
-    resumePrint(): Promise<void> {
-        throw new Error("Method not implemented.");
+    async resumePrint(): Promise<void> {
+        await this.client.postPrintControl(this.printerLogin, "resume");
     }
-    cancelPrint(): Promise<void> {
-        throw new Error("Method not implemented.");
+    async cancelPrint(): Promise<void> {
+        await this.client.postPrintControl(this.printerLogin, "cancel");
     }
     quickStop(): Promise<void> {
-        throw new Error("Method not implemented.");
+        return this.cancelPrint();
     }
-    sendGcode(script: string): Promise<void> {
-        throw new Error("Method not implemented.");
+    sendGcode(_script: string): Promise<void> {
+        return Promise.reject(new Error("Method not supported"));
     }
-    movePrintHead(amounts: { x?: number; y?: number; z?: number; speed?: number; }): Promise<void> {
-        throw new Error("Method not implemented.");
+    movePrintHead(_amounts: { x?: number; y?: number; z?: number; speed?: number; }): Promise<void> {
+        return Promise.reject(new Error("Method not supported"));
     }
-    homeAxes(axes: { x?: boolean; y?: boolean; z?: boolean; }): Promise<void> {
-        throw new Error("Method not implemented.");
+    homeAxes(_axes: { x?: boolean; y?: boolean; z?: boolean; }): Promise<void> {
+        return Promise.reject(new Error("Method not supported"));
     }
     getFile(path: string): Promise<FileDto> {
         throw new Error("Method not implemented.");
@@ -96,8 +96,14 @@ export class Go3DApi implements IPrinterApi {
     getFileChunk(path: string, startBytes: number, endBytes: number): AxiosPromise<string> {
         throw new Error("Method not implemented.");
     }
-    uploadFile(input: UploadFileInput): Promise<void> {
-        throw new Error("Method not implemented.");
+    async uploadFile(input: UploadFileInput): Promise<void> {
+        await this.client.uploadFileAsMultiPart(
+            this.printerLogin,
+            input.stream,
+            input.fileName,
+            input.contentLength,
+            input.uploadToken,
+        );
     }
     deleteFile(path: string): Promise<void> {
         throw new Error("Method not implemented.");

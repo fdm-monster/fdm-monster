@@ -6,6 +6,7 @@
     "enabled": true,
     "extends": ["schedule:daily"]
   },
+  "minimumReleaseAge": "7 days",
   "packageRules": [
     {
       "matchDatasources": ["docker"],

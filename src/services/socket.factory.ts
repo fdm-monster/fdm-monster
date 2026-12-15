@@ -1,5 +1,5 @@
 import { DITokens } from "@/container.tokens";
-import { MoonrakerType, OctoprintType, PrusaLinkType, BambuType } from "@/services/printer-api.interface";
+import { MoonrakerType, OctoprintType, PrusaLinkType, BambuType, Go3DType } from "@/services/printer-api.interface";
 import { SettingsStore } from "@/state/settings.store";
 import type { IWebsocketAdapter } from "@/services/websocket-adapter.interface";
 import { CradleService } from "@/services/core/cradle.service";
@@ -22,6 +22,8 @@ export class SocketFactory {
       return this.cradleService.resolve(DITokens.prusaLinkPollingAdapter);
     } else if (bambuSupport && printerType === BambuType) {
       return this.cradleService.resolve(DITokens.bambuMqttAdapter);
+    } else if (printerType === Go3DType) {
+      return this.cradleService.resolve(DITokens.go3DNatsAdapter);
     } else {
       throw new Error("PrinterType is unknown, cant pick the right socket adapter");
     }

@@ -23,6 +23,10 @@ export class PrinterApiFactory {
     if (login.printerType === BambuType && "setPrinterId" in printerApi) {
       (printerApi as any).setPrinterId(id);
     }
+    // Go3D uses NATS for status and needs the printer ID for socket events
+    if (login.printerType === Go3DType && "setPrinterId" in printerApi) {
+      (printerApi as any).setPrinterId(id);
+    }
 
     return printerApi;
   }

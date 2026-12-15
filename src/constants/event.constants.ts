@@ -8,6 +8,14 @@ export const uploadFailedEvent = (token: string) => `upload.failed.${token}`;
 
 export const prefix = "fdm-monster";
 export const fdmMonsterPrinterStoppedEvent = (printerId: number) => `${prefix}.${printerId}.printer-stopped`;
+export const go3dEvent = (event: string) => `go3d.${event}`;
+export const WsMessage = {
+  WS_OPENED: "WS_OPENED",
+  WS_CLOSED: "WS_CLOSED",
+  WS_ERROR: "WS_ERROR",
+  API_STATE_UPDATED: "API_STATE_UPDATED",
+  WS_STATE_UPDATED: "WS_STATE_UPDATED",
+} as const;
 
 export const printerEvents = {
   printersDeleted: "printersDeleted",

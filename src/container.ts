@@ -73,6 +73,8 @@ import { FileAnalysisService } from "@/services/file-analysis.service";
 import { PrintJobAnalysisTask } from "@/tasks/print-job-analysis.task";
 import { PrintFileDownloaderService } from "@/services/print-file-downloader.service";
 import { Go3DClient } from "./services/go3d/go3d.client";
+import { Go3DApi } from "./services/go-3d.api";
+import { Go3DNatsAdapter } from "./services/go3d/go3d-nats.adapter";
 
 export function configureContainer() {
   const container = createContainer({
