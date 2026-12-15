@@ -30,11 +30,11 @@ export enum PrinterTypesEnum {
   Moonraker = 1,
   PrusaLink = 2,
   Bambu = 3,
-  Go3D = 4
+  Go3D = 4,
 }
 
 export type PrinterType =
-  typeof OctoprintType
+  | typeof OctoprintType
   | typeof MoonrakerType
   | typeof PrusaLinkType
   | typeof BambuType

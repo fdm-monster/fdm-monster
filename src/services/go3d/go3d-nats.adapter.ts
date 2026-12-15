@@ -49,8 +49,10 @@ export class Go3DNatsAdapter implements IWebsocketAdapter {
   }
 
   needsReopen(): boolean {
-    return this.apiState === API_STATE.responding &&
-      (this.socketState === SOCKET_STATE.closed || this.socketState === SOCKET_STATE.error);
+    return (
+      this.apiState === API_STATE.responding &&
+      (this.socketState === SOCKET_STATE.closed || this.socketState === SOCKET_STATE.error)
+    );
   }
 
   needsSetup(): boolean {

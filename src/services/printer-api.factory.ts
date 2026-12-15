@@ -12,7 +12,7 @@ import { PrinterCache } from "@/state/printer.cache";
 import { CradleService } from "./core/cradle.service";
 
 export class PrinterApiFactory {
-  constructor(private readonly cradleService: CradleService) { }
+  constructor(private readonly cradleService: CradleService) {}
 
   getById(id: number): IPrinterApi {
     const printerCache = this.cradleService.resolve<PrinterCache>(DITokens.printerCache);

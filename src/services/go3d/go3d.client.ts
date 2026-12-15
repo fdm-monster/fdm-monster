@@ -45,7 +45,6 @@ export class Go3DClient {
     contentLength: number,
     progressToken?: string,
   ) {
-
     const urlPath = "api/print-file/upload";
 
     const formData = new FormData();
