@@ -87,7 +87,7 @@ export class PrintJobAnalysisTask implements TaskService {
       thumbnails = []; // Thumbnails not stored in JSON yet
     } else {
       // No cache - analyze the file
-      const filePath = await this.resolveFilePath(job);
+      const filePath = this.resolveFilePath(job);
 
       if (!filePath) {
         throw new Error("File path could not be resolved");
@@ -129,11 +129,11 @@ export class PrintJobAnalysisTask implements TaskService {
     this.logger.log(`Successfully analyzed job ${job.id}: ${job.fileName}`);
   }
 
-  private async resolveFilePath(job: PrintJob): Promise<string | null> {
+  private resolveFilePath(job: PrintJob): string | null {
     // If job has fileStorageId, get file from storage
     if (job.fileStorageId) {
       try {
-        const exists = await this.fileStorageService.fileExists(job.fileStorageId);
+        const exists = this.fileStorageService.fileExists(job.fileStorageId);
         if (!exists) {
           this.logger.warn(`File ${job.fileStorageId} not found in storage for job ${job.id}`);
           return null;
