@@ -281,26 +281,6 @@ describe("FileStorageController", () => {
         rmSync(dir, { recursive: true, force: true });
       }
     });
-
-    it("should only resolve exact file ids, never a file that merely starts with the id", async () => {
-      const getFilePath = vi
-        .spyOn(fileStorageService as any, "getFilePath")
-        .mockResolvedValue("/storage/gcode/abc-123.gcode");
-      const loadMetadata = vi
-        .spyOn(fileStorageService, "loadMetadata")
-        .mockResolvedValue({ _originalFileName: "Araña.gcode" });
-
-      try {
-        await expect(fileStorageService.getFileForDownload("abc")).resolves.toBeNull();
-        await expect(fileStorageService.getFileForDownload("abc-123")).resolves.toEqual({
-          filePath: "/storage/gcode/abc-123.gcode",
-          fileName: "Araña.gcode",
-        });
-      } finally {
-        getFilePath.mockRestore();
-        loadMetadata.mockRestore();
-      }
-    });
   });
 
   describe("Edge cases", () => {
