@@ -283,8 +283,8 @@ describe("FileStorageController", () => {
     });
 
     it("should only resolve exact file ids, never a file that merely starts with the id", async () => {
-      const findFilePath = vi
-        .spyOn(fileStorageService as any, "findFilePath")
+      const getFilePath = vi
+        .spyOn(fileStorageService as any, "getFilePath")
         .mockResolvedValue("/storage/gcode/abc-123.gcode");
       const loadMetadata = vi
         .spyOn(fileStorageService, "loadMetadata")
@@ -297,7 +297,7 @@ describe("FileStorageController", () => {
           fileName: "Araña.gcode",
         });
       } finally {
-        findFilePath.mockRestore();
+        getFilePath.mockRestore();
         loadMetadata.mockRestore();
       }
     });
