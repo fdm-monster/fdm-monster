@@ -13,7 +13,7 @@ export interface IFileStorageService {
     originalFileName?: string,
     thumbnailMetadata?: any[],
   ): Promise<void>;
-  loadMetadata(fileStorageId: string): Promise<any | null>;
+  loadMetadata(fileStorageId: string): Promise<unknown | null>;
   hasMetadata(fileStorageId: string): Promise<boolean>;
   findDuplicateByOriginalFileName(originalFileName: string): Promise<{ fileStorageId: string; metadata: any } | null>;
   saveThumbnails(

@@ -108,7 +108,7 @@ export class FileStorageService implements IFileStorageService {
   }
 
   async getFile(fileStorageId: string): Promise<Buffer> {
-    const filePath = await this.getFilePath(fileStorageId);
+    const filePath = this.getFilePath(fileStorageId);
     if (!filePath) {
       throw new Error(`File ${fileStorageId} not found in storage`);
     }
@@ -117,7 +117,7 @@ export class FileStorageService implements IFileStorageService {
   }
 
   async deleteFile(fileStorageId: string): Promise<void> {
-    const filePath = await this.getFilePath(fileStorageId);
+    const filePath = this.getFilePath(fileStorageId);
     if (!filePath) {
       this.logger.warn(`File ${fileStorageId} not found, cannot delete`);
       return;
@@ -177,7 +177,7 @@ export class FileStorageService implements IFileStorageService {
     return { filePath, fileName: metadata?._originalFileName || storedName };
   }
 
-  async fileExists(fileStorageId: string): Promise<boolean> {
+  fileExists(fileStorageId: string): boolean {
     const filePath = this.getFilePath(fileStorageId);
     return filePath !== null;
   }
@@ -261,7 +261,7 @@ export class FileStorageService implements IFileStorageService {
     this.logger.debug(`Saved metadata for ${fileStorageId}${thumbnailMeta}`);
   }
 
-  async loadMetadata(fileStorageId: string): Promise<any | null> {
+  async loadMetadata(fileStorageId: string): Promise<unknown | null> {
     const filePath = this.getFilePath(fileStorageId);
     if (!filePath) {
       return null;
