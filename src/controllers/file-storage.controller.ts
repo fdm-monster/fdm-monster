@@ -131,7 +131,7 @@ export class FileStorageController {
         res.status(404).send({ error: "File not found" });
         return;
       }
-      
+
       this.logger.log(`Analyzing file: ${fileStorageId}`);
 
       // Load existing metadata to preserve original filename
