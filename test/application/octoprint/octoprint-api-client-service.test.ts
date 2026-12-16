@@ -4,6 +4,7 @@ import { AwilixContainer } from "awilix";
 import { OctoprintClient } from "@/services/octoprint/octoprint.client";
 import { CurrentUserDto } from "@/services/octoprint/dto/auth/current-user.dto";
 import { OctoprintType } from "@/services/printer-api.interface";
+import { SettingsStore } from "@/state/settings.store";
 import nock from "nock";
 
 let octoprintClient: OctoprintClient;
@@ -12,7 +13,7 @@ let container: AwilixContainer;
 beforeAll(async () => {
   ({ container } = await setupTestApp(true));
   octoprintClient = container.resolve(DITokens.octoprintClient);
-  await container.resolve(DITokens.settingsStore).loadSettings();
+  await container.resolve<SettingsStore>(DITokens.settingsStore).loadSettings();
 });
 
 describe(OctoprintClient.name, () => {
