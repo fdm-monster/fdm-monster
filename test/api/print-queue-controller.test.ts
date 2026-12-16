@@ -29,9 +29,9 @@ describe("PrintQueueController", () => {
       saveFile: vi.fn().mockResolvedValue("mock-file-storage-id"),
       ensureStorageDirectories: vi.fn().mockResolvedValue(undefined),
       getFilePath: vi.fn().mockReturnValue("/mock/path/file.gcode"),
-      getFileSize: vi.fn().mockReturnValue(1024),
+      getFileSizeOrThrow: vi.fn().mockReturnValue(1024),
       readFile: vi.fn().mockReturnValue(Buffer.from("; mock gcode\nG28\n")),
-      readFileStream: vi.fn().mockReturnValue(Readable.from([Buffer.from("; test gcode\nG28\n")])),
+      readFileStreamOrThrow: vi.fn().mockReturnValue(Readable.from([Buffer.from("; test gcode\nG28\n")])),
     };
 
     const { request, container } = await setupTestApp(
