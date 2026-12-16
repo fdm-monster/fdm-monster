@@ -38,7 +38,7 @@
     "cross-env": "10.1.0",
     "ts-node": "10.9.2",
     "tsconfig-paths": "4.2.0",
-    "tsx": "4.23.15",
+    "tsx": "4.23.16",
     "typescript": "7.0.2",
     "vite-plus": "1.6.0"
   }
