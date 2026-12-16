@@ -86,7 +86,7 @@ export class FileStorageService implements IFileStorageService {
     }
 
     let subdir = "gcode";
-    if (fileExt === ".3mf" || file.originalname.includes(".gcode.3mf")) {
+    if (fileExt === ".3mf" || file.originalname.endsWith(".gcode.3mf")) {
       subdir = "3mf";
     } else if (fileExt === ".bgcode") {
       subdir = "bgcode";
