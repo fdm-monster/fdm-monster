@@ -141,6 +141,11 @@ export class FileStorageService implements IFileStorageService {
   }
 
   getFilePath(fileStorageId: string): string | null {
+    // Prevent injection
+    if (!fileStorageId || basename(fileStorageId) !== fileStorageId || fileStorageId.includes("..")) {
+      return null;
+    }
+    
     for (const subdir of this.STORAGE_SUBDIRS) {
       const ext = `.${subdir}`;
       const fullPath = join(this.storageBasePath, subdir, fileStorageId + ext);
