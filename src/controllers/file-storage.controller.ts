@@ -127,11 +127,11 @@ export class FileStorageController {
 
     try {
       const filePath = this.fileStorageService.getFilePath(fileStorageId);
-      const fileExists = await this.fileStorageService.fileExists(fileStorageId);
-      if (!fileExists) {
+      if (!filePath) {
         res.status(404).send({ error: "File not found" });
         return;
       }
+      
       this.logger.log(`Analyzing file: ${fileStorageId}`);
 
       // Load existing metadata to preserve original filename
