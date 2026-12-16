@@ -127,11 +127,11 @@ export class FileStorageController {
 
     try {
       const filePath = this.fileStorageService.getFilePath(fileStorageId);
-      const fileExists = await this.fileStorageService.fileExists(fileStorageId);
-      if (!fileExists) {
+      if (!filePath) {
         res.status(404).send({ error: "File not found" });
         return;
       }
+
       this.logger.log(`Analyzing file: ${fileStorageId}`);
 
       // Load existing metadata to preserve original filename
@@ -174,6 +174,20 @@ export class FileStorageController {
       this.logger.error(`Failed to analyze file ${fileStorageId}: ${error}`);
       res.status(500).send({ error: `Failed to analyze file: ${error}` });
     }
+  }
+
+  @GET()
+  @route("/:fileStorageId/download")
+  async downloadFile(req: Request, res: Response) {
+    const { fileStorageId } = req.params as { fileStorageId: string };
+
+    const file = await this.fileStorageService.getFileForDownload(fileStorageId);
+    if (!file) {
+      res.status(404).send({ error: "File not found" });
+      return;
+    }
+
+    res.download(file.filePath, file.fileName, { dotfiles: "allow" });
   }
 
   @GET()

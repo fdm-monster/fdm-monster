@@ -1,3 +1,17 @@
+# FDM Monster 11/12/2026 2.1.2
+
+## Fixes
+
+- Preserve UTF-8 characters in uploaded file names so accented, CJK, and other non-ASCII filenames no longer become garbled
+- Resolve dependency vulnerabilities across Multer, Adm-Zip, Axios, js-yaml, basic-ftp, and form-data
+
+## Chores
+
+- Update Awilix to v14 and Awilix Express to v11.0.2
+- Update Axios to v1.22.0 and Nock to v15 for improved HTTP test compatibility
+- Refresh the Node, Docker, Vitest/Vite+, Yarn, Octokit, Sentry, Socket.IO, TypeORM, and package dependency toolchain
+- Add HTTP, multipart, redirect, and Socket.IO WebSocket dependency compatibility coverage
+
 # FDM Monster 15/05/2026 2.1.1
 
 ## Features

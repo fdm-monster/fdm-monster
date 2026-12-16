@@ -254,7 +254,7 @@ export class PrintQueueController {
     }
 
     try {
-      const fileExists = await this.fileStorageService.fileExists(fileStorageId);
+      const fileExists = this.fileStorageService.fileExists(fileStorageId);
       if (!fileExists) {
         throw new NotFoundException("File not found in storage");
       }
