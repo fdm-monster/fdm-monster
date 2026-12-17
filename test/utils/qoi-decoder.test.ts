@@ -20,9 +20,30 @@ describe("decodeQOI", () => {
   });
 
   it("rejects a header claiming far more pixels than the data can encode, before allocating", () => {
+    const file = qoiFile(100, 100, [0xff, 1, 2, 3, 255]);
     const allocSpy = vi.spyOn(Buffer, "alloc");
-    expect(() => decodeQOI(qoiFile(30000, 30000, [0xff, 1, 2, 3, 255]))).toThrow(/Invalid QOI file/);
-    expect(allocSpy).not.toHaveBeenCalledWith(30000 * 30000 * 4);
-    allocSpy.mockRestore();
+    try {
+      expect(() => decodeQOI(file)).toThrow(/Invalid QOI file/);
+      expect(allocSpy).not.toHaveBeenCalledWith(100 * 100 * 4);
+    } finally {
+      allocSpy.mockRestore();
+    }
+  });
+
+  it.each([
+    [0, 1],
+    [1, 0],
+    [4097, 1],
+    [2048, 2049],
+    [30000, 30000],
+  ])("rejects dimensions %ix%i beyond the thumbnail limits", (width, height) => {
+    expect(() => decodeQOI(qoiFile(width, height, []))).toThrow(/dimensions exceed limits/);
+  });
+
+  it("accepts an image at the pixel limit", () => {
+    const pixels = 2048 * 2048;
+    const runs = Array(Math.floor(pixels / 62)).fill(0xfd);
+    runs.push(0xc0 + (pixels % 62) - 1);
+    expect(decodeQOI(qoiFile(2048, 2048, runs)).data.length).toBe(pixels * 4);
   });
 });

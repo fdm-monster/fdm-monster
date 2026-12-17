@@ -184,17 +184,24 @@ export async function getBlockData(fileHandle: FileHandle, blockHeader: BgCodeBl
   return data;
 }
 
-export function decompressBlock(compression: BgCodeCompression, data: Buffer) {
+export function decompressBlock(compression: BgCodeCompression, data: Buffer, maxOutputLength?: number) {
+  if (maxOutputLength === 0 || Number.isNaN(maxOutputLength)) {
+    throw new Error("BGCode decompressed size limit must be positive");
+  }
+
   const info = BgCodeCompressionInfo[compression];
 
   switch (info.kind) {
     case "none":
+      if (maxOutputLength && data.length > maxOutputLength) {
+        throw new Error("BGCode block exceeds decompressed size limit");
+      }
       return data;
     case "deflate":
-      return inflateSync(data);
+      return !maxOutputLength ? inflateSync(data) : inflateSync(data, { maxOutputLength });
     case "heatshrink":
       const decoder = new HeatshrinkDecoder(info.window, info.lookahead);
-      return decoder.decompress(data);
+      return decoder.decompress(data, maxOutputLength);
     default:
       throw new Error(`Unknown compression type: ${compression}`);
   }

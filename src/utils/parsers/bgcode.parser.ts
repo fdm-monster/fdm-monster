@@ -18,6 +18,8 @@ import {
 import { processThumbnail } from "../bgcode/bgcode-thumbnail.parser";
 import { ParsedThumbnail } from "./parser.types";
 
+const MAX_THUMBNAIL_BYTES = 32 * 1024 * 1024;
+
 interface BGCodeParseResult {
   raw: {
     _thumbnails?: ParsedThumbnail[];
@@ -152,8 +154,12 @@ export class BGCodeParser {
     for (const header of thumbnailBlocks) {
       const parameters = header.parameters as BgCodeThumbnailParameters;
 
+      if (header.dataSize > MAX_THUMBNAIL_BYTES || header.uncompressedSize > MAX_THUMBNAIL_BYTES) {
+        throw new Error("BGCode thumbnail exceeds size limit");
+      }
+
       const blockData = await getBlockData(fileHandle, header);
-      const imageData = decompressBlock(header.compression, blockData);
+      const imageData = decompressBlock(header.compression, blockData, MAX_THUMBNAIL_BYTES);
 
       const processed = processThumbnail(imageData, parameters);
 

@@ -15,6 +15,9 @@ const QOI_OP_RGBA = 0xff; // 11111111
 
 const QOI_MAGIC = 0x716f6966; // "qoif"
 
+const MAX_DIMENSION = 4096;
+const MAX_PIXELS = 4 * 1024 * 1024; // 16 MiB RGBA
+
 function hashColor(r: number, g: number, b: number, a: number): number {
   return (r * 3 + g * 5 + b * 7 + a * 11) % 64;
 }
@@ -50,6 +53,14 @@ export function decodeQOI(buffer: Buffer): QOIDecoded {
   // encodes at most 62 pixels per byte (a run), so a header claiming more pixels than that
   // cannot be backed by the data. Reject it before allocating width * height * 4 bytes.
   const pixelCount = width * height;
+  if (
+    width === 0 || height === 0 ||
+    width > MAX_DIMENSION || height > MAX_DIMENSION ||
+    pixelCount > MAX_PIXELS
+  ) {
+    throw new Error(`QOI thumbnail dimensions exceed limits: ${width}x${height}`);
+  }
+
   if (pixelCount > (buffer.length - 14) * 62) {
     throw new Error(`Invalid QOI file: ${width}x${height} exceeds what ${buffer.length} bytes can encode`);
   }
