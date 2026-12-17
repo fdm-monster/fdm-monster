@@ -43,15 +43,15 @@
     "test:watch": "vp test",
     "test:ui": "vp test --ui --watch",
     "test:cov": "vp test run --coverage",
-    "torm": "tsx --tsconfig tsconfig.json ./node_modules/typeorm/cli.js",
+    "torm": "vpx --tsconfig tsconfig.json ./node_modules/typeorm/cli.js",
     "typeorm:create": "yarn torm migration:create src/migrations/DropPrintCompletion",
     "typeorm:generate": "yarn torm migration:generate -d src/data-source.ts --pretty src/migrations/AddPrintJob",
     "typeorm:migrate": "yarn torm migration:run -d src/data-source.ts",
     "typeorm:revert": "yarn torm migration:revert -d src/data-source.ts",
     "prepare": "vp config",
-    "console:create": "tsx src/consoles/typeorm-create.ts",
-    "console:generate": "tsx src/consoles/typeorm-generate.ts",
-    "console:migrate": "tsx src/consoles/typeorm-migrate.ts"
+    "console:create": "vpx src/consoles/typeorm-create.ts",
+    "console:generate": "vpx src/consoles/typeorm-generate.ts",
+    "console:migrate": "vpx src/consoles/typeorm-migrate.ts"
   },
   "dependenciesMeta": {
     "better-sqlite3": {
@@ -117,8 +117,8 @@
     "@types/supertest": "7.2.1",
     "@types/uuid": "11.0.0",
     "@types/ws": "8.18.2",
-    "@vitest/coverage-v8": "5.1.2",
-    "@vitest/ui": "5.1.2",
+    "@vitest/coverage-v8": "catalog:",
+    "@vitest/ui": "catalog:",
     "chalk": "6.0.1",
     "nock": "15.0.7",
     "openapi3-ts": "4.6.3",
@@ -126,12 +126,12 @@
     "swagger-ui-dist": "5.36.0",
     "tsx": "4.23.16",
     "typescript": "7.0.2",
-    "vite": "npm:@voidzero-dev/vite-plus-core@1.6.0",
-    "vite-plus": "1.6.0",
-    "vitest": "5.1.2"
+    "vite": "catalog:",
+    "vite-plus": "catalog:",
+    "vitest": "catalog:"
   },
   "resolutions": {
-    "vite": "npm:@voidzero-dev/vite-plus-core@1.6.0",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4000",
     "vitest": "5.1.2"
   },
   "engines": {

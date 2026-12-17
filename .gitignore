@@ -39,3 +39,4 @@ bambu-link/
 setups/
 
 .claude/settings.local.json
+.vitest/
