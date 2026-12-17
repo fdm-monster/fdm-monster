@@ -216,8 +216,8 @@ export class GCodeParser {
       const thumbnailStart = line.match(/^;\s*thumbnail(?:_(PNG|JPG|JPEG|QOI))?\s+begin\s+(\d+)x(\d+)(?:\s+(\w+))?/i);
       if (thumbnailStart) {
         inThumbnail = true;
-        currentWidth = parseInt(thumbnailStart[2]);
-        currentHeight = parseInt(thumbnailStart[3]);
+        currentWidth = Number.parseInt(thumbnailStart[2]);
+        currentHeight = Number.parseInt(thumbnailStart[3]);
 
         // Format from the tag, else the third parameter when it is a format (it can also be the data length)
         const tagFormat = thumbnailStart[1];
