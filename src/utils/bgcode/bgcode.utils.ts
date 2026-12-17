@@ -136,7 +136,7 @@ export async function parseBlockHeader(
   const parameterBuffer = await getBlockParsedParameters(fileHandle, parameterOffset, parametersSize);
   const parameters = parseBlockParameters(type, parameterBuffer);
   const dataOffset = parameterOffset + parametersSize;
-  const dataSize = blockSize - parametersSize - checksumSize;
+  const dataSize = compression > 0 ? compressedSize : uncompressedSize;
   const checksumOffset = dataOffset + dataSize;
 
   return {

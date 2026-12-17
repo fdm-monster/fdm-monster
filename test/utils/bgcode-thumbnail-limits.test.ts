@@ -1,9 +1,9 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, open, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { deflateSync } from "node:zlib";
 import { BgCodeCompression } from "@/utils/bgcode/bgcode.types";
-import { decompressBlock } from "@/utils/bgcode/bgcode.utils";
+import { decompressBlock, getBlockData, parseBlockHeader } from "@/utils/bgcode/bgcode.utils";
 import { BGCodeParser } from "@/utils/parsers/bgcode.parser";
 import { LoggerService } from "@/handlers/logger";
 
@@ -86,7 +86,7 @@ describe("BGCode thumbnail limits", () => {
       expect(result.normalized.producer).toBe("TestSlicer");
       expect(result.raw._thumbnails).toHaveLength(1);
       expect(result.raw._thumbnails?.[0].format).toBe("png");
-      expect(Buffer.from(result.raw._thumbnails![0].data!, "base64").subarray(0, png.length)).toEqual(png);
+      expect(Buffer.from(result.raw._thumbnails![0].data!, "base64")).toEqual(png);
       expect(warn).toHaveBeenCalledOnce();
       expect(warn).toHaveBeenCalledWith(expect.stringContaining("Invalid QOI"));
     } finally {
@@ -94,6 +94,43 @@ describe("BGCode thumbnail limits", () => {
       await rm(dir, { recursive: true, force: true });
     }
   });
+
+  it.each([BgCodeCompression.None, BgCodeCompression.Deflate])(
+    "reads only the payload and locates the checksum for compression %i",
+    async (compression) => {
+      const dir = await mkdtemp(path.join(tmpdir(), "fdmm-bgcode-"));
+      try {
+        const plain = Buffer.from("thumbnail");
+        const payload = compression === BgCodeCompression.None ? plain : deflateSync(plain);
+        const header = Buffer.alloc(compression === BgCodeCompression.None ? 8 : 12);
+        header.writeUInt16LE(5, 0);
+        header.writeUInt16LE(compression, 2);
+        header.writeUInt32LE(plain.length, 4);
+        if (compression !== BgCodeCompression.None) header.writeUInt32LE(payload.length, 8);
+        const parameters = Buffer.alloc(6);
+        const checksum = Buffer.from([1, 2, 3, 4]);
+        // [header][parameters][payload][checksum][next block]
+        //                     ^         ^
+        //                 dataOffset  checksumOffset
+        // Previously the read included the header length, spilling past the payload.
+        const fileData = Buffer.concat([header, parameters, payload, checksum, Buffer.from("next block")]);
+        const file = path.join(dir, "block.bgcode");
+        await writeFile(file, fileData);
+
+        const handle = await open(file, "r");
+        try {
+          const block = await parseBlockHeader(handle, fileData.length, 0, 1);
+          expect(block.dataSize).toBe(payload.length);
+          expect(block.checksumOffset).toBe(header.length + parameters.length + payload.length);
+          expect(await getBlockData(handle, block)).toEqual(payload);
+        } finally {
+          await handle.close();
+        }
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
+    },
+  );
 
   it.each([
     [BgCodeCompression.None, 32 * 1024 * 1024 + 1, 0],
