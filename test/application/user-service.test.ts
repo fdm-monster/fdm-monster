@@ -1,6 +1,5 @@
 import { ensureTestUserCreated } from "../api/test-data/create-user";
 import { DITokens } from "@/container.tokens";
-import { ROLES } from "@/constants/authorization.constants";
 import { setupTestApp } from "../test-server";
 import { IUserService } from "@/services/interfaces/user-service.interface";
 import { IRoleService } from "@/services/interfaces/role-service.interface";
