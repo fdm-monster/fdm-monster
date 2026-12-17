@@ -1,4 +1,5 @@
 export interface IFileStorageService {
+  ensureStorageDirectories(): Promise<void>;
   saveFile(file: Express.Multer.File, fileHash?: string): Promise<string>;
   getFile(fileStorageId: string): Promise<Buffer>;
   deleteFile(fileStorageId: string): Promise<void>;

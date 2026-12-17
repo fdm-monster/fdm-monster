@@ -1,6 +1,6 @@
 import { ensureTestUserCreated } from "../test-data/create-user";
 import { AppConstants } from "@/server.constants";
-import { ROLES } from "@/constants/authorization.constants";
+import { RoleName, ROLES } from "@/constants/authorization.constants";
 import TestAgent from "supertest/lib/agent";
 import { Test } from "supertest";
 
@@ -11,7 +11,7 @@ export async function loginTestUser(
   request: TestAgent<Test>,
   usernameIn = "default",
   password = "testFDMMonster",
-  role = ROLES.ADMIN,
+  role: RoleName = ROLES.ADMIN,
 ) {
   const { username } = await ensureTestUserCreated(usernameIn, password, false, role);
   const response = await request.post(loginRoute).send({ username, password });

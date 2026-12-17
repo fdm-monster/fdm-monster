@@ -6,6 +6,7 @@
     "verbatimModuleSyntax": false,
     "allowImportingTsExtensions": true,
     "allowJs": true,
+    "noEmit": true,
     "removeComments": true,
     "resolveJsonModule": true,
     "types": ["vitest/globals", "node"],
@@ -16,7 +17,6 @@
     "strictNullChecks": true,
     "strictPropertyInitialization": false,
     "lib": ["esnext"],
-    "baseUrl": "./src",
     "forceConsistentCasingInFileNames": true,
     "esModuleInterop": true,
     "allowSyntheticDefaultImports": true,
@@ -24,8 +24,9 @@
     "emitDecoratorMetadata": true,
     "skipLibCheck": true,
     "noImplicitAny": true,
+    "rootDir": "./",
     "paths": {
-      "@/*": ["./*"]
+      "@/*": ["./src/*"]
     }
   },
   "include": ["src/**/*", "test/**/*", "vite.config.ts"],

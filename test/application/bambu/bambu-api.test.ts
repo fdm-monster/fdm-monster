@@ -5,6 +5,7 @@ import { BambuApi } from "@/services/bambu.api";
 import { BambuType } from "@/services/printer-api.interface";
 import { LoginDto } from "@/services/interfaces/login.dto";
 import { PrinterApiFactory } from "@/services/printer-api.factory";
+import { SettingsStore } from "@/state/settings.store";
 
 let container: AwilixContainer;
 let printerApiFactory: PrinterApiFactory;
@@ -12,7 +13,7 @@ let printerApiFactory: PrinterApiFactory;
 beforeAll(async () => {
   ({ container } = await setupTestApp(true));
   printerApiFactory = container.resolve(DITokens.printerApiFactory);
-  await container.resolve(DITokens.settingsStore).loadSettings();
+  await container.resolve<SettingsStore>(DITokens.settingsStore).loadSettings();
 });
 
 describe(BambuApi.name, () => {

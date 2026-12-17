@@ -135,7 +135,7 @@ export class FileStorageController {
       this.logger.log(`Analyzing file: ${fileStorageId}`);
 
       // Load existing metadata to preserve original filename
-      const existingMetadata = await this.fileStorageService.loadMetadata(fileStorageId);
+      const existingMetadata = (await this.fileStorageService.loadMetadata(fileStorageId)) as any;
 
       const analysisResult = await this.fileAnalysisService.analyzeFile(filePath);
       const metadata = analysisResult.metadata;
