@@ -14,6 +14,8 @@ import { BambuClientStub } from "./stubs/bambu.client.stub";
 import { BambuFtpAdapterStub } from "./stubs/bambu-ftp.adapter.stub";
 import { BambuMqttAdapterStub } from "./stubs/bambu-mqtt.adapter.stub";
 import { SettingsStore } from "@/state/settings.store";
+import { FileAnalysisService } from "@/services/file-analysis.service";
+import { existsSync, unlinkSync } from "node:fs";
 
 const defaultRoute = AppConstants.apiRoute + "/printer-files";
 const thumbnailsRoute = `${defaultRoute}/thumbnails`;
@@ -146,6 +148,42 @@ describe(PrinterFilesController.name, () => {
       .field("startPrint", "true")
       .attach("file", gcodePath);
     expectOkResponse(response);
+  });
+
+  it("cleans up the analysis copy when analysis fails after upload", async () => {
+    const printer = await createTestPrinter(request);
+    nock(printer.printerURL)
+      .post("/api/files/local")
+      .reply(200, {
+        files: { local: { path: "analysis-failure.gcode", name: "analysis-failure.gcode" } },
+      });
+
+    let analysisPath: string | undefined;
+    const analysis = vi
+      .spyOn(container.resolve<FileAnalysisService>(DITokens.fileAnalysisService), "analyzeFile")
+      .mockImplementation(async (filePath) => {
+        analysisPath = filePath;
+        throw new Error("Thumbnail analysis failed");
+      });
+
+    try {
+      const response = await request
+        .post(uploadFileRoute(printer.id))
+        .field("startPrint", "false")
+        .attach("file", Buffer.from("; analysis failure"), "analysis-failure.gcode");
+
+      expectOkResponse(response);
+      expect(analysisPath).toBeDefined();
+      if (!analysisPath) {
+        throw new Error("Analysis was not called");
+      }
+      expect(existsSync(analysisPath)).toBe(false);
+    } finally {
+      analysis.mockRestore();
+      if (analysisPath && existsSync(analysisPath)) {
+        unlinkSync(analysisPath);
+      }
+    }
   });
 
   it("should deny POST to upload printer files when empty", async () => {

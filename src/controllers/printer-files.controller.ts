@@ -281,11 +281,6 @@ export class PrinterFilesController {
           `hash=${fileHash.substring(0, 8)}...`,
       );
 
-      // Clean up temp analysis file
-      if (existsSync(tempPathWithExt)) {
-        unlinkSync(tempPathWithExt);
-      }
-
       // Thumbnail will be automatically loaded from the analyzed print job
       // by the PrinterThumbnailCache when the job is analyzed
     } catch (error) {
@@ -293,7 +288,14 @@ export class PrinterFilesController {
       captureException(error);
       // Don't throw - allow upload to succeed even if analysis/storage fails
     } finally {
-      // Always clean up temp file
+      try {
+        if (existsSync(tempPathWithExt)) {
+          unlinkSync(tempPathWithExt);
+        }
+      } catch (e) {
+        this.logger.error(`Could not remove temporary analysis file ${tempPathWithExt}: ${errorSummary(e)}`);
+      }
+
       try {
         this.multerService.clearUploadedFile(uploadedFile);
       } catch (e) {

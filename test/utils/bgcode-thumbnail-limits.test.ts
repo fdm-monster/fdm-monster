@@ -5,6 +5,7 @@ import { deflateSync } from "node:zlib";
 import { BgCodeCompression } from "@/utils/bgcode/bgcode.types";
 import { decompressBlock } from "@/utils/bgcode/bgcode.utils";
 import { BGCodeParser } from "@/utils/parsers/bgcode.parser";
+import { LoggerService } from "@/handlers/logger";
 
 function heatshrinkLiterals(value: string): Buffer {
   const bits = [...Buffer.from(value)].map((byte) => `1${byte.toString(2).padStart(8, "0")}`).join("");
@@ -44,6 +45,56 @@ describe("BGCode thumbnail limits", () => {
     expect(() => decompressBlock(BgCodeCompression.Heatshrink_11_4, heatshrinkLiterals("a"), 0)).toThrow(/positive/);
   });
 
+  it("skips a malformed thumbnail and continues with later thumbnails and metadata", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "fdmm-bgcode-"));
+    const logger = new LoggerService("BGCodeParserTest");
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
+
+    try {
+      const fileHeader = Buffer.alloc(10);
+      fileHeader.write("GCDE");
+      fileHeader.writeUInt32LE(1, 4);
+
+      const metadataText = Buffer.from("producer = TestSlicer\n");
+      const metadata = Buffer.alloc(10 + metadataText.length);
+      metadata.writeUInt16LE(3, 0);
+      metadata.writeUInt32LE(metadataText.length, 4);
+      metadataText.copy(metadata, 10);
+
+      const thumbnail = (format: number, data: Buffer) => {
+        const block = Buffer.alloc(14 + data.length);
+        block.writeUInt16LE(5, 0);
+        block.writeUInt32LE(data.length, 4);
+        block.writeUInt16LE(format, 8);
+        block.writeUInt16LE(1, 10);
+        block.writeUInt16LE(1, 12);
+        data.copy(block, 14);
+        return block;
+      };
+      const png = Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==",
+        "base64",
+      );
+      const file = path.join(dir, "thumbnails.bgcode");
+      await writeFile(
+        file,
+        Buffer.concat([fileHeader, metadata, thumbnail(2, Buffer.from("invalid")), thumbnail(0, png)]),
+      );
+
+      const result = await new BGCodeParser(logger).parse(file);
+
+      expect(result.normalized.producer).toBe("TestSlicer");
+      expect(result.raw._thumbnails).toHaveLength(1);
+      expect(result.raw._thumbnails?.[0].format).toBe("png");
+      expect(Buffer.from(result.raw._thumbnails![0].data!, "base64").subarray(0, png.length)).toEqual(png);
+      expect(warn).toHaveBeenCalledOnce();
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("Invalid QOI"));
+    } finally {
+      warn.mockRestore();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
   it.each([
     [BgCodeCompression.None, 32 * 1024 * 1024 + 1, 0],
     [BgCodeCompression.Deflate, 1, 32 * 1024 * 1024 + 1],
@@ -51,6 +102,8 @@ describe("BGCode thumbnail limits", () => {
     "rejects oversized thumbnail blocks before reading their data",
     async (compression, uncompressedSize, compressedSize) => {
       const dir = await mkdtemp(path.join(tmpdir(), "fdmm-bgcode-"));
+      const logger = new LoggerService("BGCodeParserTest");
+      const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
       try {
         const fileHeader = Buffer.alloc(10);
         fileHeader.write("GCDE");
@@ -66,8 +119,11 @@ describe("BGCode thumbnail limits", () => {
         const file = path.join(dir, "oversized.bgcode");
         await writeFile(file, Buffer.concat([fileHeader, metadata, thumbnail]));
 
-        await expect(new BGCodeParser().parse(file)).rejects.toThrow(/thumbnail exceeds size limit/);
+        const result = await new BGCodeParser(logger).parse(file);
+        expect(result.raw._thumbnails).toEqual([]);
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining("BGCode thumbnail exceeds size limit"));
       } finally {
+        warn.mockRestore();
         await rm(dir, { recursive: true, force: true });
       }
     },

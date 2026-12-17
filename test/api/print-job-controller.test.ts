@@ -36,34 +36,22 @@ describe("PrintJobController", () => {
     expect(typeof res.body.pages).toBe("number");
   });
 
-  it("marks re-analysis as failed when a thumbnail exceeds the size limit", async () => {
+  it("marks re-analysis as failed when an unsupported thumbnail is provided", async () => {
     const dir = await mkdtemp(path.join(tmpdir(), "fdmm-reanalysis-"));
-    const file = path.join(dir, "oversized.bgcode");
+    const file = path.join(dir, "unsupported-version.bgcode");
     const getFilePath = vi.spyOn(fileStorageService, "getFilePath").mockReturnValue(file);
 
     try {
-      // BGCode file header: magic, version 1, and no checksum.
+      // BGCode file header: magic, unsupported version 2, and no checksum.
       const fileHeader = Buffer.alloc(10);
       fileHeader.write("GCDE");
-      fileHeader.writeUInt32LE(1, 4);
+      fileHeader.writeUInt32LE(2, 4);
 
-      // Printer metadata block (type 3), uncompressed, with a one-byte payload.
-      const metadata = Buffer.alloc(11);
-      metadata.writeUInt16LE(3, 0);
-      metadata.writeUInt32LE(1, 4);
-
-      // Thumbnail header and parameters; zero-filled fields mean no compression and PNG format.
-      const thumbnail = Buffer.alloc(14);
-      // Block type 5 identifies a thumbnail.
-      thumbnail.writeUInt16LE(5, 0);
-      // Declare an uncompressed size one byte above the 32 MiB limit.
-      thumbnail.writeUInt32LE(32 * 1024 * 1024 + 1, 4);
-      // No payload is needed: the parser should reject the declared size before reading it.
-      await writeFile(file, Buffer.concat([fileHeader, metadata, thumbnail]));
+      await writeFile(file, fileHeader);
 
       const printer = await createTestPrinter(testRequest);
-      const job = await printJobService.markStarted(printer.id, "oversized.bgcode");
-      job.fileStorageId = "oversized";
+      const job = await printJobService.markStarted(printer.id, "unsupported-version.bgcode");
+      job.fileStorageId = "unsupported-version";
       await printJobService.printJobRepository.save(job);
 
       const res = await testRequest.post(`${baseRoute}/${job.id}/re-analyze`).set("Accept", "application/json");
@@ -71,11 +59,12 @@ describe("PrintJobController", () => {
       expect(res.status).toBe(500);
       expect(res.body).toEqual({
         error: "Re-analysis failed",
-        message: "BGCode thumbnail exceeds size limit",
+        message: "Unsupported BGCode version: 2",
       });
 
       const updatedJob = await printJobService.printJobRepository.findOne({ where: { id: job.id } });
       expect(updatedJob?.analysisState).toBe("FAILED");
+      expect(updatedJob?.statusReason).toBe("Analysis failed: Unsupported BGCode version: 2");
     } finally {
       getFilePath.mockRestore();
       await rm(dir, { recursive: true, force: true });

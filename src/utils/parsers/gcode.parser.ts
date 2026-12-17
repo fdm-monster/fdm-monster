@@ -2,6 +2,7 @@ import * as fs from "node:fs/promises";
 import * as readline from "node:readline";
 import { createReadStream } from "node:fs";
 import { GCodeMetadata } from "@/entities/print-job.entity";
+import type { LoggerService } from "@/handlers/logger";
 import { convertQoiToPng } from "../bgcode/bgcode-thumbnail.parser";
 import { ParsedThumbnail } from "./parser.types";
 
@@ -20,6 +21,8 @@ interface GCodeParseResult {
 export class GCodeParser {
   private readonly maxHeaderLinesToRead = 500; // Read from start
   private readonly maxFooterLinesToRead = 500; // Read from end
+
+  constructor(private readonly logger: LoggerService) {}
 
   async parse(filePath: string): Promise<GCodeParseResult> {
     const stats = await fs.stat(filePath);
@@ -235,8 +238,11 @@ export class GCodeParser {
               const pngBuffer = convertQoiToPng(qoiBuffer);
               base64Data = pngBuffer.toString("base64");
               format = "PNG";
-            } catch {
-              // Keep original QOI if conversion fails
+            } catch (error) {
+              this.logger.warn(`Failed to convert QOI thumbnail in ${filePath}: ${error}`);
+              inThumbnail = false;
+              thumbnailData = [];
+              continue;
             }
           }
 
