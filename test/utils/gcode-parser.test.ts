@@ -25,7 +25,6 @@ const block = (tag: string, size: string, base64: string) => [
 describe("GCodeParser thumbnails", () => {
   let dir: string;
 
-
   beforeEach(async () => {
     dir = await mkdtemp(path.join(tmpdir(), "fdmm-thumbs-"));
   });
