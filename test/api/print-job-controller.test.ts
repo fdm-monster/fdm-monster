@@ -2,17 +2,23 @@ import { setupTestApp } from "../test-server";
 import { createTestPrinter } from "./test-data/create-printer";
 import { DITokens } from "@/container.tokens";
 import { PrintJobService } from "@/services/orm/print-job.service";
+import { FileStorageService } from "@/services/file-storage.service";
 import { AppConstants } from "@/server.constants";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 
 describe("PrintJobController", () => {
   let testRequest: any;
   let printJobService: PrintJobService;
+  let fileStorageService: FileStorageService;
   const baseRoute = `${AppConstants.apiRoute}/print-jobs`;
 
   beforeAll(async () => {
     const { request, container } = await setupTestApp(false, undefined, true, false);
     testRequest = request;
     printJobService = container.resolve<PrintJobService>(DITokens.printJobService);
+    fileStorageService = container.resolve<FileStorageService>(DITokens.fileStorageService);
   });
 
   it("GET /print-jobs/search returns array", async () => {
@@ -28,6 +34,52 @@ describe("PrintJobController", () => {
     expect(Array.isArray(res.body.items)).toBe(true);
     expect(typeof res.body.count).toBe("number");
     expect(typeof res.body.pages).toBe("number");
+  });
+
+  it("marks re-analysis as failed when a thumbnail exceeds the size limit", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "fdmm-reanalysis-"));
+    const file = path.join(dir, "oversized.bgcode");
+    const getFilePath = vi.spyOn(fileStorageService, "getFilePath").mockReturnValue(file);
+
+    try {
+      // BGCode file header: magic, version 1, and no checksum.
+      const fileHeader = Buffer.alloc(10);
+      fileHeader.write("GCDE");
+      fileHeader.writeUInt32LE(1, 4);
+
+      // Printer metadata block (type 3), uncompressed, with a one-byte payload.
+      const metadata = Buffer.alloc(11);
+      metadata.writeUInt16LE(3, 0);
+      metadata.writeUInt32LE(1, 4);
+
+      // Thumbnail header and parameters; zero-filled fields mean no compression and PNG format.
+      const thumbnail = Buffer.alloc(14);
+      // Block type 5 identifies a thumbnail.
+      thumbnail.writeUInt16LE(5, 0);
+      // Declare an uncompressed size one byte above the 32 MiB limit.
+      thumbnail.writeUInt32LE(32 * 1024 * 1024 + 1, 4);
+      // No payload is needed: the parser should reject the declared size before reading it.
+      await writeFile(file, Buffer.concat([fileHeader, metadata, thumbnail]));
+
+      const printer = await createTestPrinter(testRequest);
+      const job = await printJobService.markStarted(printer.id, "oversized.bgcode");
+      job.fileStorageId = "oversized";
+      await printJobService.printJobRepository.save(job);
+
+      const res = await testRequest.post(`${baseRoute}/${job.id}/re-analyze`).set("Accept", "application/json");
+
+      expect(res.status).toBe(500);
+      expect(res.body).toEqual({
+        error: "Re-analysis failed",
+        message: "BGCode thumbnail exceeds size limit",
+      });
+
+      const updatedJob = await printJobService.printJobRepository.findOne({ where: { id: job.id } });
+      expect(updatedJob?.analysisState).toBe("FAILED");
+    } finally {
+      getFilePath.mockRestore();
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 
   describe("GET /print-jobs/:id", () => {
