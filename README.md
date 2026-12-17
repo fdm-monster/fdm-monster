@@ -100,7 +100,7 @@ Thanks to the following parties for their financial support:
 These are the people involved in the project. Find the meaning of the emoji keys [here](https://allcontributors.org/docs/en/emoji-key).
 
 <!-- ALL-CONTRIBUTORS-BADGE:START - Do not remove or modify this section -->
-[![All Contributors](https://img.shields.io/badge/all_contributors-26-orange.svg?style=flat-square)](#contributors-)
+[![All Contributors](https://img.shields.io/badge/all_contributors-27-orange.svg?style=flat-square)](#contributors-)
 <!-- ALL-CONTRIBUTORS-BADGE:END -->
 
 <!-- ALL-CONTRIBUTORS-LIST:START - Do not remove or modify this section -->
@@ -139,6 +139,7 @@ These are the people involved in the project. Find the meaning of the emoji keys
       <td align="center" valign="top" width="10%"><a href="http://design.zagethy.com"><img src="https://avatars.githubusercontent.com/u/6075740?v=4&size=40" width="40px" height="40px" alt="Zagethy"/><br /><sub><b>Zagethy</b></sub></a><br /><a href="https://github.com/fdm-monster/fdm-monster/issues?q=author%3AZagethy" title="Bug reports">🐛</a></td>
       <td align="center" valign="top" width="10%"><a href="https://github.com/raykholo"><img src="https://avatars.githubusercontent.com/u/7330584?v=4&size=40" width="40px" height="40px" alt="raykholo"/><br /><sub><b>raykholo</b></sub></a><br /><a href="https://github.com/fdm-monster/fdm-monster/commits?author=raykholo" title="Code">💻</a> <a href="https://github.com/fdm-monster/fdm-monster/issues?q=author%3Araykholo" title="Bug reports">🐛</a></td>
       <td align="center" valign="top" width="10%"><a href="http://chepecarlos.com"><img src="https://avatars.githubusercontent.com/u/1410988?v=4&size=40" width="40px" height="40px" alt="Jose Carlos Garcia Diaz"/><br /><sub><b>Jose Carlos Garcia Diaz</b></sub></a><br /><a href="https://github.com/fdm-monster/fdm-monster/issues?q=author%3Achepecarlos" title="Bug reports">🐛</a></td>
+      <td align="center" valign="top" width="10%"><a href="https://github.com/ofri-peretz"><img src="https://avatars.githubusercontent.com/u/22051969?v=4&size=40" width="40px" height="40px" alt="Ofri Peretz"/><br /><sub><b>Ofri Peretz</b></sub></a><br /><a href="https://github.com/fdm-monster/fdm-monster/issues?q=author%3Aofri-peretz" title="Bug reports">🐛</a></td>
     </tr>
   </tbody>
 </table>
