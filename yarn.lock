@@ -317,7 +317,7 @@ __metadata:
     dotenv: "npm:18.0.10"
     express: "npm:4.22.3"
     ftp-srv: "npm:4.6.3"
-    mqtt: "npm:5.16.1"
+    mqtt: "npm:5.18.0"
     multer: "npm:2.5.0"
     selfsigned: "npm:5.5.0"
     ts-node: "npm:10.9.2"
@@ -377,7 +377,7 @@ __metadata:
     helmet: "npm:8.3.1"
     js-yaml: "npm:4.3.3"
     jsonwebtoken: "npm:9.0.3"
-    mqtt: "npm:5.16.1"
+    mqtt: "npm:5.18.0"
     multer: "npm:2.5.0"
     nock: "npm:15.0.7"
     octokit: "npm:5.0.7"
@@ -5089,9 +5089,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"mqtt@npm:5.16.1":
-  version: 5.16.1
-  resolution: "mqtt@npm:5.16.1"
+"mqtt@npm:5.18.0":
+  version: 5.18.0
+  resolution: "mqtt@npm:5.18.0"
   dependencies:
     "@types/readable-stream": "npm:^4.0.21"
     "@types/ws": "npm:^8.18.1"
@@ -5112,7 +5112,7 @@ __metadata:
     mqtt: build/bin/mqtt.js
     mqtt_pub: build/bin/pub.js
     mqtt_sub: build/bin/sub.js
-  checksum: 10c0/7211336b71481da56141ce43499a3770d944efdb47eedddd28d9320da5510ac000a2b5812e751ab29ad6c5cfcbbadf480aaf36621a39d40cc0bbd5977e2f6f58
+  checksum: 10c0/34edf9f38168e5e39290db82f90289f308f70d73302599674e2d5afdb32fac6552666dbea358c970ab74313a4e90f73982bc6a6af2699bf26cedcfe74110f43c
   languageName: node
   linkType: hard
 
