@@ -2,17 +2,23 @@ import { setupTestApp } from "../test-server";
 import { createTestPrinter } from "./test-data/create-printer";
 import { DITokens } from "@/container.tokens";
 import { PrintJobService } from "@/services/orm/print-job.service";
+import { FileStorageService } from "@/services/file-storage.service";
 import { AppConstants } from "@/server.constants";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 
 describe("PrintJobController", () => {
   let testRequest: any;
   let printJobService: PrintJobService;
+  let fileStorageService: FileStorageService;
   const baseRoute = `${AppConstants.apiRoute}/print-jobs`;
 
   beforeAll(async () => {
     const { request, container } = await setupTestApp(false, undefined, true, false);
     testRequest = request;
     printJobService = container.resolve<PrintJobService>(DITokens.printJobService);
+    fileStorageService = container.resolve<FileStorageService>(DITokens.fileStorageService);
   });
 
   it("GET /print-jobs/search returns array", async () => {
@@ -28,6 +34,41 @@ describe("PrintJobController", () => {
     expect(Array.isArray(res.body.items)).toBe(true);
     expect(typeof res.body.count).toBe("number");
     expect(typeof res.body.pages).toBe("number");
+  });
+
+  it("marks re-analysis as failed when an unsupported thumbnail is provided", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "fdmm-reanalysis-"));
+    const file = path.join(dir, "unsupported-version.bgcode");
+    const getFilePath = vi.spyOn(fileStorageService, "getFilePath").mockReturnValue(file);
+
+    try {
+      // BGCode file header: magic, unsupported version 2, and no checksum.
+      const fileHeader = Buffer.alloc(10);
+      fileHeader.write("GCDE");
+      fileHeader.writeUInt32LE(2, 4);
+
+      await writeFile(file, fileHeader);
+
+      const printer = await createTestPrinter(testRequest);
+      const job = await printJobService.markStarted(printer.id, "unsupported-version.bgcode");
+      job.fileStorageId = "unsupported-version";
+      await printJobService.printJobRepository.save(job);
+
+      const res = await testRequest.post(`${baseRoute}/${job.id}/re-analyze`).set("Accept", "application/json");
+
+      expect(res.status).toBe(500);
+      expect(res.body).toEqual({
+        error: "Re-analysis failed",
+        message: "Unsupported BGCode version: 2",
+      });
+
+      const updatedJob = await printJobService.printJobRepository.findOne({ where: { id: job.id } });
+      expect(updatedJob?.analysisState).toBe("FAILED");
+      expect(updatedJob?.statusReason).toBe("Analysis failed: Unsupported BGCode version: 2");
+    } finally {
+      getFilePath.mockRestore();
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 
   describe("GET /print-jobs/:id", () => {

@@ -44,9 +44,9 @@ export class FileAnalysisService {
 
   constructor(loggerFactory: ILoggerFactory) {
     this.logger = loggerFactory(FileAnalysisService.name);
-    this.gcodeParser = new GCodeParser();
+    this.gcodeParser = new GCodeParser(loggerFactory(GCodeParser.name));
     this.threemfParser = new ThreeMFParser();
-    this.bgcodeParser = new BGCodeParser();
+    this.bgcodeParser = new BGCodeParser(loggerFactory(BGCodeParser.name));
     this.logger.log("File analysis service initialized with all parsers");
   }
 
@@ -79,7 +79,6 @@ export class FileAnalysisService {
           throw new Error(`Unsupported file format: ${fileFormat}`);
       }
 
-      // Extract thumbnails
       const thumbnails = this.extractThumbnails(result);
 
       return {

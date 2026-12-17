@@ -253,6 +253,7 @@ export class PrintJobController {
     const job = await this.printJobService.getJobByIdOrFail(jobId);
 
     this.logger.log(`Re-analyzing job ${jobId}`);
+    let analysisStarted = false;
 
     try {
       if (!job.fileStorageId) {
@@ -276,6 +277,7 @@ export class PrintJobController {
 
       job.analysisState = "ANALYZING";
       await this.printJobService.updateJob(job);
+      analysisStarted = true;
 
       const { metadata, thumbnails } = await this.fileAnalysisService.analyzeFile(filePath);
 
@@ -307,6 +309,17 @@ export class PrintJobController {
       });
     } catch (error) {
       this.logger.error(`Failed to re-analyze job ${jobId}: ${error}`);
+      // Failure compensation job entity
+      if (analysisStarted) {
+        try {
+          await this.printJobService.printJobRepository.update(jobId, {
+            analysisState: "FAILED",
+            statusReason: `Analysis failed: ${error instanceof Error ? error.message : "Unknown error"}`,
+          });
+        } catch (updateError) {
+          this.logger.error(`Failed to mark re-analysis as failed for job ${jobId}: ${updateError}`);
+        }
+      }
       res.status(500).send({
         error: "Re-analysis failed",
         message: error instanceof Error ? error.message : "Unknown error",

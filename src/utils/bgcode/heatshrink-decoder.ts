@@ -40,7 +40,11 @@ export class HeatshrinkDecoder {
     this.inputBuffer = Buffer.alloc(0);
   }
 
-  decompress(input: Buffer): Buffer {
+  decompress(input: Buffer, maxOutputLength?: number): Buffer {
+    if (maxOutputLength === 0 || Number.isNaN(maxOutputLength)) {
+      throw new Error("Heatshrink decompressed size limit must be positive");
+    }
+
     this.inputBuffer = input;
     this.inputIndex = 0;
     this.bitAccumulator = 0;
@@ -48,7 +52,10 @@ export class HeatshrinkDecoder {
     this.head = 0;
     this.state = HSState.TAG_BIT;
 
-    const output: number[] = [];
+    const chunks: Buffer[] = [];
+    let chunk = Buffer.allocUnsafe(4096);
+    let chunkLength = 0;
+    let outputLength = 0;
 
     while (this.inputIndex < this.inputBuffer.length || this.bitsAvailable > 0) {
       const result = this.step();
@@ -56,11 +63,21 @@ export class HeatshrinkDecoder {
         break; // No more data
       }
       if (result >= 0) {
-        output.push(result);
+        if (maxOutputLength && outputLength >= maxOutputLength) {
+          throw new Error("Heatshrink output exceeds decompressed size limit");
+        }
+        if (chunkLength === chunk.length) {
+          chunks.push(chunk);
+          chunk = Buffer.allocUnsafe(4096);
+          chunkLength = 0;
+        }
+        chunk[chunkLength++] = result;
+        outputLength++;
       }
     }
 
-    return Buffer.from(output);
+    chunks.push(chunk.subarray(0, chunkLength));
+    return Buffer.concat(chunks, outputLength);
   }
 
   private step(): number | null {
