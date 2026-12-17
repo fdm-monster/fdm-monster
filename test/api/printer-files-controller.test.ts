@@ -2,7 +2,7 @@ import { setupTestApp } from "../test-server";
 import { createTestPrinter, createTestBambuPrinter } from "./test-data/create-printer";
 import { expectInvalidResponse, expectNotFoundResponse, expectOkResponse } from "../extensions";
 import { AppConstants } from "@/server.constants";
-import nock, { Body, ReplyHeaders } from "nock";
+import nock from "nock";
 import { Test } from "supertest";
 import { PrinterFilesController } from "@/controllers/printer-files.controller";
 import { AwilixContainer, asClass } from "awilix";
@@ -81,15 +81,11 @@ describe(PrinterFilesController.name, () => {
     const reply1 = JSON.stringify(reply0);
     nock(printer.printerURL)
       .get(`/downloads/files/local/${encodeURIComponent(filename)}`)
-      .reply(
-        200,
-        reply1 as Body,
-        {
-          "content-type": "application/json",
-          "content-length": reply1.length.toString(),
-          "content-disposition": "attachment; filename=test#.gcode",
-        } as ReplyHeaders,
-      );
+      .reply(200, reply1, {
+        "content-type": "application/json",
+        "content-length": reply1.length.toString(),
+        "content-disposition": "attachment; filename=test#.gcode",
+      });
     const response = await request.get(downloadFileRoute(printer.id, encodeURIComponent(filename))).send();
     expectOkResponse(response, reply0);
   });

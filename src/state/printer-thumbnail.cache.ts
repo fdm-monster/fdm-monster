@@ -84,7 +84,7 @@ export class PrinterThumbnailCache extends KeyDiffCache<CachedPrinterThumbnail> 
       }
 
       // Load metadata to check for thumbnails
-      const metadata = await this.fileStorageService.loadMetadata(job.fileStorageId);
+      const metadata = (await this.fileStorageService.loadMetadata(job.fileStorageId)) as any;
       const thumbnails = metadata?._thumbnails || [];
 
       if (thumbnails.length === 0) {
@@ -173,7 +173,7 @@ export class PrinterThumbnailCache extends KeyDiffCache<CachedPrinterThumbnail> 
       }
 
       // Load metadata to check for thumbnails
-      const metadata = await this.fileStorageService.loadMetadata(job.fileStorageId);
+      const metadata = (await this.fileStorageService.loadMetadata(job.fileStorageId)) as any;
       const thumbnails = metadata?._thumbnails || [];
 
       if (thumbnails.length === 0) {

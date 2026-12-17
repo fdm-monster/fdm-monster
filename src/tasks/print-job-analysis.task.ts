@@ -124,7 +124,7 @@ export class PrintJobAnalysisTask implements TaskService {
     }
 
     // Update job with metadata through service (emits events)
-    await this.printJobService.handleFileAnalyzed(job.id, metadata, thumbnails);
+    await this.printJobService.handleFileAnalyzed(job.id, metadata as any, thumbnails);
 
     this.logger.log(`Successfully analyzed job ${job.id}: ${job.fileName}`);
   }

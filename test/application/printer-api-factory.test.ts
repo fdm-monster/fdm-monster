@@ -8,6 +8,7 @@ import { createTestPrinter } from "../api/test-data/create-printer";
 import TestAgent from "supertest/lib/agent";
 import { Test } from "supertest";
 import { BambuApi } from "@/services/bambu.api";
+import { SettingsStore } from "@/state/settings.store";
 
 let printerApiFactory: PrinterApiFactory;
 let container: AwilixContainer;
@@ -16,7 +17,7 @@ let request: TestAgent<Test>;
 beforeAll(async () => {
   ({ container, request } = await setupTestApp(true));
   printerApiFactory = container.resolve(DITokens.printerApiFactory);
-  await container.resolve(DITokens.settingsStore).loadSettings();
+  await container.resolve<SettingsStore>(DITokens.settingsStore).loadSettings();
 });
 
 describe(PrinterApiFactory.name, () => {

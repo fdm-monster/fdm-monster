@@ -45,7 +45,7 @@ beforeAll(async () => {
   });
 
   await container.resolve<TypeormService>(DITokens.typeormService).createConnection();
-  await container.resolve(DITokens.settingsStore).loadSettings();
+  await container.resolve<SettingsStore>(DITokens.settingsStore).loadSettings();
   testPrinterSocketStore = container.resolve(DITokens.testPrinterSocketStore);
   printerCache = container.resolve(DITokens.printerCache);
   printerService = container.resolve(DITokens.printerService);

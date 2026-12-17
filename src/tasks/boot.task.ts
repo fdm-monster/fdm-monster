@@ -16,8 +16,7 @@ import { RoleService } from "@/services/orm/role.service";
 import { UserService } from "@/services/orm/user.service";
 import { PermissionService } from "@/services/orm/permission.service";
 import type { RoleName } from "@/constants/authorization.constants";
-import { PrintFileDownloaderService } from "@/services/print-file-downloader.service";
-import { FileStorageService } from "@/services/file-storage.service";
+import { IFileStorageService } from "@/services/interfaces/file-storage.service.interface";
 
 export class BootTask implements TaskService {
   logger: LoggerService;
@@ -35,8 +34,7 @@ export class BootTask implements TaskService {
     private readonly configService: ConfigService,
     private readonly typeormService: TypeormService,
     private readonly printerThumbnailCache: PrinterThumbnailCache,
-    private readonly printFileDownloaderService: PrintFileDownloaderService,
-    private readonly fileStorageService: FileStorageService,
+    private readonly fileStorageService: IFileStorageService,
   ) {
     this.logger = loggerFactory(BootTask.name);
   }

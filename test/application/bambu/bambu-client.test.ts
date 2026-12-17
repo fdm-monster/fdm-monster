@@ -5,12 +5,13 @@ import { BambuClient } from "@/services/bambu/bambu.client";
 import { BambuFtpAdapter } from "@/services/bambu/bambu-ftp.adapter";
 import { BambuType } from "@/services/printer-api.interface";
 import { LoginDto } from "@/services/interfaces/login.dto";
+import { SettingsStore } from "@/state/settings.store";
 
 let container: AwilixContainer;
 
 beforeAll(async () => {
   ({ container } = await setupTestApp(true));
-  await container.resolve(DITokens.settingsStore).loadSettings();
+  await container.resolve<SettingsStore>(DITokens.settingsStore).loadSettings();
 });
 
 describe(BambuClient.name, () => {
