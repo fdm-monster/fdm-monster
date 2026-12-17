@@ -221,8 +221,8 @@ export class PrinterFilesController {
           // Duplicate hash but not analyzed - reuse storage, analyze file
           this.logger.log(`Duplicate file not analyzed - reusing storage ${existingJob.fileStorageId}, analyzing now`);
 
-          // Get existing file for analysis
-          const existingFilePath = this.fileStorageService.getFilePath(existingJob.fileStorageId);
+          // Get existing file for analysis, file guaranteed to exist
+          const existingFilePath = this.fileStorageService.getFilePath(existingJob.fileStorageId)!;
           const analysisResult = await this.fileAnalysisService.analyzeFile(existingFilePath);
           metadata = analysisResult.metadata;
 

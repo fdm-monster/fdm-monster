@@ -5,7 +5,6 @@ import { expectOkResponse, expectUnauthenticatedResponse } from "../extensions";
 import { AppConstants } from "@/server.constants";
 import { DITokens } from "@/container.tokens";
 import { loginTestUser } from "./auth/login-test-user";
-import githubReleasesResponse from "./test-data/github-releases-server-feb-2022.data.json";
 import { ServerReleaseService } from "@/services/core/server-release.service";
 import { SettingsStore } from "@/state/settings.store";
 import { Test } from "supertest";
@@ -108,22 +107,6 @@ describe(ServerPublicController.name, () => {
         synced: false,
         airGapped: null,
         updateAvailable: null,
-      },
-    });
-  });
-
-  test.skip("should return update-to-date response", async function () {
-    // TODO these dont work yet (octokit undici/native-fetch)
-    nock("https://api.github.com").get("/repos/fdm-monster/fdm-monster/releases/").reply(200, githubReleasesResponse);
-
-    await releaseService.syncLatestRelease();
-
-    const response = await request.get(versionRoute).send();
-    expectOkResponse(response, {
-      update: {
-        airGapped: null,
-        synced: false,
-        updateAvailable: null, // package.json is respected
       },
     });
   });

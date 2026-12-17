@@ -269,8 +269,7 @@ export class PrintJobController {
       }
 
       const filePath = this.fileStorageService.getFilePath(job.fileStorageId);
-      const exists = await this.fileAnalysisService.needsAnalysis(filePath);
-      if (!exists) {
+      if (!filePath) {
         throw new NotFoundException(`File not found in storage: ${job.fileStorageId}`);
       }
 

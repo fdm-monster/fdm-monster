@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { setupTestApp } from "../test-server";
 import { DITokens } from "@/container.tokens";
 import { FileStorageService } from "@/services/file-storage.service";
@@ -207,6 +210,23 @@ describe("FileStorageController", () => {
       }
     });
 
+    it("should keep non-ASCII characters in file names", async () => {
+      const names = [
+        "Araña_PLA_1h.gcode",
+        "Logo_Señor_de_los_Anillos.gcode",
+        "Moño café ÁÉÍÓÚ ü.gcode",
+        "钥匙扣.gcode",
+        "rocket 🚀.gcode",
+      ];
+
+      for (const name of names) {
+        const res = await uploadFile(name, SIMPLE_GCODE);
+        expectOkResponse(res);
+        expect(res.body.fileName).toBe(name);
+        expect(uploadedFilenames.has(name)).toBe(true);
+      }
+    });
+
     it("should include metadata in response", async () => {
       const res = await uploadFile("metadata-test.gcode", SIMPLE_GCODE);
 
@@ -238,6 +258,45 @@ describe("FileStorageController", () => {
 
       const res = await testRequest.get(`${baseRoute}/file-123/thumbnail/0`);
       expectOkResponse(res);
+    });
+  });
+
+  describe("GET /api/file-storage/:id/download - Download file", () => {
+    it("should return 404 for non-existent file", async () => {
+      vi.spyOn(fileStorageService, "getFileForDownload").mockResolvedValueOnce(null);
+
+      const res = await testRequest.get(`${baseRoute}/missing-id/download`);
+      expectNotFoundResponse(res);
+    });
+
+    it("should send the file as an attachment with its original (non-ASCII) name", async () => {
+      const dir = mkdtempSync(join(tmpdir(), "fdmm-download-"));
+      const filePath = join(dir, "abc-123.gcode");
+      writeFileSync(filePath, SIMPLE_GCODE);
+      vi.spyOn(fileStorageService, "getFileForDownload").mockResolvedValueOnce({
+        filePath,
+        fileName: "Araña_钥匙扣.gcode",
+      });
+
+      try {
+        const res = await testRequest
+          .get(`${baseRoute}/abc-123/download`)
+          .buffer(true)
+          .parse((r, cb) => {
+            let data = "";
+            r.on("data", (chunk: Buffer) => (data += chunk.toString()));
+            r.on("end", () => cb(null, data));
+          });
+
+        expectOkResponse(res);
+        expect(res.body).toBe(SIMPLE_GCODE);
+        expect(res.headers["content-disposition"]).toContain("attachment");
+        expect(res.headers["content-disposition"]).toContain(
+          `filename*=UTF-8''${encodeURIComponent("Araña_钥匙扣.gcode")}`,
+        );
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
     });
   });
 

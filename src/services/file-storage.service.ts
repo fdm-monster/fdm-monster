@@ -9,44 +9,8 @@ import { mkdir, readdir, readFile, rename, rm, stat, unlink, writeFile, access }
 import { createHash } from "node:crypto";
 import { existsSync, createReadStream, statSync } from "node:fs";
 import { Readable } from "node:stream";
-import { ConflictException } from "@/exceptions/runtime.exceptions";
-
-export interface IFileStorageService {
-  saveFile(file: Express.Multer.File, fileHash?: string): Promise<string>;
-  getFile(fileStorageId: string): Promise<Buffer>;
-  deleteFile(fileStorageId: string): Promise<void>;
-  getFilePath(fileStorageId: string): string;
-  getFileSize(fileStorageId: string): number;
-  calculateFileHash(filePath: string): Promise<string>;
-  validateUniqueFilename(fileName: string): Promise<void>;
-  saveMetadata(
-    fileStorageId: string,
-    metadata: any,
-    fileHash?: string,
-    originalFileName?: string,
-    thumbnailMetadata?: any[],
-  ): Promise<void>;
-  loadMetadata(fileStorageId: string): Promise<any | null>;
-  hasMetadata(fileStorageId: string): Promise<boolean>;
-  getDeterministicId(fileHash: string, fileName: string): string;
-  findDuplicateByOriginalFileName(originalFileName: string): Promise<{ fileStorageId: string; metadata: any } | null>;
-  saveThumbnails(
-    fileStorageId: string,
-    thumbnails: Array<{ data?: string; format?: string; width?: number; height?: number }>,
-  ): Promise<
-    Array<{
-      index: number;
-      path: string;
-      filename: string;
-      width: number;
-      height: number;
-      format: string;
-      size: number;
-    }>
-  >;
-  getThumbnail(fileStorageId: string, index: number): Promise<Buffer | null>;
-  listThumbnails(fileStorageId: string): Promise<string[]>;
-}
+import { ConflictException, NotFoundException } from "@/exceptions/runtime.exceptions";
+import { IFileStorageService } from "@/services/interfaces/file-storage.service.interface";
 
 export class FileStorageService implements IFileStorageService {
   printJobRepository: Repository<PrintJob>;
@@ -72,8 +36,12 @@ export class FileStorageService implements IFileStorageService {
     }
   }
 
-  readFileStream(fileStorageId: string): Readable {
+  readFileStreamOrThrow(fileStorageId: string): Readable {
     const filePath = this.getFilePath(fileStorageId);
+    if (!filePath) {
+      throw new NotFoundException("This file could not be found");
+    }
+
     const stream = createReadStream(filePath);
 
     stream.on("error", (err) => {
@@ -83,8 +51,12 @@ export class FileStorageService implements IFileStorageService {
     return stream;
   }
 
-  getFileSize(fileStorageId: string): number {
+  getFileSizeOrThrow(fileStorageId: string): number {
     const filePath = this.getFilePath(fileStorageId);
+    if (!filePath) {
+      throw new NotFoundException("This file could not be found");
+    }
+
     const stats = statSync(filePath);
     return stats.size;
   }
@@ -114,7 +86,7 @@ export class FileStorageService implements IFileStorageService {
     }
 
     let subdir = "gcode";
-    if (fileExt === ".3mf" || file.originalname.includes(".gcode.3mf")) {
+    if (fileExt === ".3mf" || file.originalname.endsWith(".gcode.3mf")) {
       subdir = "3mf";
     } else if (fileExt === ".bgcode") {
       subdir = "bgcode";
@@ -136,7 +108,7 @@ export class FileStorageService implements IFileStorageService {
   }
 
   async getFile(fileStorageId: string): Promise<Buffer> {
-    const filePath = await this.findFilePath(fileStorageId);
+    const filePath = this.getFilePath(fileStorageId);
     if (!filePath) {
       throw new Error(`File ${fileStorageId} not found in storage`);
     }
@@ -145,7 +117,7 @@ export class FileStorageService implements IFileStorageService {
   }
 
   async deleteFile(fileStorageId: string): Promise<void> {
-    const filePath = await this.findFilePath(fileStorageId);
+    const filePath = this.getFilePath(fileStorageId);
     if (!filePath) {
       this.logger.warn(`File ${fileStorageId} not found, cannot delete`);
       return;
@@ -168,17 +140,21 @@ export class FileStorageService implements IFileStorageService {
     this.logger.log(`Deleted file ${fileStorageId}`);
   }
 
-  getFilePath(fileStorageId: string): string {
+  getFilePath(fileStorageId: string): string | null {
+    // Prevent injection
+    if (!fileStorageId || basename(fileStorageId) !== fileStorageId || fileStorageId.includes("..")) {
+      return null;
+    }
+
     for (const subdir of this.STORAGE_SUBDIRS) {
-      for (const ext of [".gcode", ".3mf", ".bgcode", ""]) {
-        const fullPath = join(this.storageBasePath, subdir, fileStorageId + ext);
-        if (existsSync(fullPath)) {
-          return fullPath;
-        }
+      const ext = `.${subdir}`;
+      const fullPath = join(this.storageBasePath, subdir, fileStorageId + ext);
+      if (existsSync(fullPath)) {
+        return fullPath;
       }
     }
 
-    return join(this.storageBasePath, "gcode", fileStorageId);
+    return null;
   }
 
   async calculateFileHash(filePath: string): Promise<string> {
@@ -188,31 +164,26 @@ export class FileStorageService implements IFileStorageService {
     return hashSum.digest("hex");
   }
 
-  getDeterministicId(fileHash: string, fileName: string): string {
-    const nameHash = createHash("sha256")
-      .update(fileHash + fileName)
-      .digest("hex")
-      .substring(0, 32);
-    return `${nameHash.substring(0, 8)}-${nameHash.substring(8, 12)}-${nameHash.substring(12, 16)}-${nameHash.substring(16, 20)}-${nameHash.substring(20, 32)}`;
-  }
-
-  private async findFilePath(fileStorageId: string): Promise<string | null> {
-    for (const subdir of this.STORAGE_SUBDIRS) {
-      const dirPath = join(this.storageBasePath, subdir);
-      try {
-        const files = await readdir(dirPath);
-        const matchingFile = files.find((f) => f.startsWith(fileStorageId));
-        if (matchingFile) {
-          return join(dirPath, matchingFile);
-        }
-      } catch {}
+  /**
+   * Resolves a stored file for download with original file name
+   */
+  async getFileForDownload(fileStorageId: string): Promise<{ filePath: string; fileName: string } | null> {
+    const filePath = this.getFilePath(fileStorageId);
+    if (!filePath) {
+      return null;
     }
 
-    return null;
+    const storedName = basename(filePath);
+    if (storedName !== fileStorageId && storedName !== fileStorageId + extname(storedName)) {
+      return null;
+    }
+
+    const metadata = await this.loadMetadata(fileStorageId);
+    return { filePath, fileName: metadata?._originalFileName || storedName };
   }
 
-  async fileExists(fileStorageId: string): Promise<boolean> {
-    const filePath = await this.findFilePath(fileStorageId);
+  fileExists(fileStorageId: string): boolean {
+    const filePath = this.getFilePath(fileStorageId);
     return filePath !== null;
   }
 
@@ -260,7 +231,7 @@ export class FileStorageService implements IFileStorageService {
     originalFileName?: string,
     thumbnailMetadata?: any[],
   ): Promise<void> {
-    const filePath = await this.findFilePath(fileStorageId);
+    const filePath = this.getFilePath(fileStorageId);
     if (!filePath) {
       this.logger.warn(`Cannot save metadata - file ${fileStorageId} not found`);
       return;
@@ -295,8 +266,8 @@ export class FileStorageService implements IFileStorageService {
     this.logger.debug(`Saved metadata for ${fileStorageId}${thumbnailMeta}`);
   }
 
-  async loadMetadata(fileStorageId: string): Promise<any | null> {
-    const filePath = await this.findFilePath(fileStorageId);
+  async loadMetadata(fileStorageId: string): Promise<unknown | null> {
+    const filePath = this.getFilePath(fileStorageId);
     if (!filePath) {
       return null;
     }
@@ -311,7 +282,7 @@ export class FileStorageService implements IFileStorageService {
   }
 
   async hasMetadata(fileStorageId: string): Promise<boolean> {
-    const filePath = await this.findFilePath(fileStorageId);
+    const filePath = this.getFilePath(fileStorageId);
     if (!filePath) {
       return false;
     }
@@ -345,7 +316,7 @@ export class FileStorageService implements IFileStorageService {
       return savedThumbnails;
     }
 
-    const filePath = await this.findFilePath(fileStorageId);
+    const filePath = this.getFilePath(fileStorageId);
     if (!filePath) {
       this.logger.warn(`Cannot save thumbnails - file ${fileStorageId} not found`);
       return savedThumbnails;
@@ -396,7 +367,7 @@ export class FileStorageService implements IFileStorageService {
   }
 
   async getThumbnail(fileStorageId: string, index: number): Promise<Buffer | null> {
-    const filePath = await this.findFilePath(fileStorageId);
+    const filePath = this.getFilePath(fileStorageId);
     if (!filePath) return null;
 
     const thumbnailDir = filePath.replace(/\.(gcode|3mf|bgcode)$/i, "_thumbnails");
@@ -412,7 +383,7 @@ export class FileStorageService implements IFileStorageService {
   }
 
   async listThumbnails(fileStorageId: string): Promise<string[]> {
-    const filePath = await this.findFilePath(fileStorageId);
+    const filePath = this.getFilePath(fileStorageId);
     if (!filePath) return [];
 
     const thumbnailDir = filePath.replace(/\.(gcode|3mf|bgcode)$/i, "_thumbnails");
@@ -484,7 +455,7 @@ export class FileStorageService implements IFileStorageService {
     thumbnailCount: number;
     metadata?: any;
   } | null> {
-    const filePath = await this.findFilePath(fileStorageId);
+    const filePath = this.getFilePath(fileStorageId);
     if (!filePath) return null;
 
     try {
