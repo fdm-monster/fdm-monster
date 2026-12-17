@@ -53,11 +53,7 @@ export function decodeQOI(buffer: Buffer): QOIDecoded {
   // encodes at most 62 pixels per byte (a run), so a header claiming more pixels than that
   // cannot be backed by the data. Reject it before allocating width * height * 4 bytes.
   const pixelCount = width * height;
-  if (
-    width === 0 || height === 0 ||
-    width > MAX_DIMENSION || height > MAX_DIMENSION ||
-    pixelCount > MAX_PIXELS
-  ) {
+  if (width === 0 || height === 0 || width > MAX_DIMENSION || height > MAX_DIMENSION || pixelCount > MAX_PIXELS) {
     throw new Error(`QOI thumbnail dimensions exceed limits: ${width}x${height}`);
   }
 
