@@ -91,8 +91,8 @@ export class PrinterFilesController {
     const encodedFilePath = path.split("/").map(encodeURIComponent).join("/");
 
     const response = await this.printerApi.downloadFile(encodedFilePath);
-    res.setHeader("Content-Type", response.headers["content-type"]);
-    res.setHeader("Content-Length", response.headers["content-length"]);
+    res.setHeader("Content-Type", response.headers["content-type"] as any);
+    res.setHeader("Content-Length", response.headers["content-length"] as any);
     res.setHeader("Content-Disposition", response.headers["content-disposition"]);
     if (response.headers["etag"]?.length) {
       res.setHeader("ETag", response.headers["etag"]);
@@ -234,7 +234,7 @@ export class PrinterFilesController {
         // New file - analyze BEFORE saving (saveFile moves the original!)
         this.logger.log(`Analyzing new file: ${uploadedFile.originalname}`);
         const analysisResult = await this.fileAnalysisService.analyzeFile(tempPathWithExt);
-        metadata = analysisResult.metadata;
+        metadata = analysisResult.metadata as any;
         const thumbnails = analysisResult.thumbnails;
         this.logger.log(
           `Analysis complete: format=${metadata.fileFormat}, layers=${metadata.totalLayers}, time=${metadata.gcodePrintTimeSeconds}s, filament=${metadata.filamentUsedGrams}g, thumbnails=${thumbnails.length}`,

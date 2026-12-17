@@ -178,7 +178,7 @@ export class FileStorageService implements IFileStorageService {
       return null;
     }
 
-    const metadata = await this.loadMetadata(fileStorageId);
+    const metadata = (await this.loadMetadata(fileStorageId)) as any;
     return { filePath, fileName: metadata?._originalFileName || storedName };
   }
 
@@ -207,7 +207,7 @@ export class FileStorageService implements IFileStorageService {
           if (file.endsWith("_thumbnails") || file.endsWith(".json")) continue;
 
           const fileId = path.parse(file).name;
-          const metadata = await this.loadMetadata(fileId);
+          const metadata = (await this.loadMetadata(fileId)) as any;
 
           if (metadata?._originalFileName === originalFileName) {
             return {
@@ -422,8 +422,7 @@ export class FileStorageService implements IFileStorageService {
           const filePath = join(dirPath, file);
           const stats = await stat(filePath);
 
-          const metadata = await this.loadMetadata(fileId);
-
+          const metadata = (await this.loadMetadata(fileId)) as any;
           const thumbnails = await this.listThumbnails(fileId);
 
           files.push({
@@ -460,7 +459,7 @@ export class FileStorageService implements IFileStorageService {
 
     try {
       const stats = await stat(filePath);
-      const metadata = await this.loadMetadata(fileStorageId);
+      const metadata = (await this.loadMetadata(fileStorageId)) as any;
       const thumbnails = await this.listThumbnails(fileStorageId);
       const ext = extname(filePath).substring(1);
 

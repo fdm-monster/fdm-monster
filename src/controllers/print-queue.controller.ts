@@ -259,7 +259,7 @@ export class PrintQueueController {
         throw new NotFoundException("File not found in storage");
       }
 
-      const metadata = await this.fileStorageService.loadMetadata(fileStorageId);
+      const metadata = (await this.fileStorageService.loadMetadata(fileStorageId)) as any;
       if (!metadata) {
         res.status(400).send({ error: "File has no metadata. Please analyze the file first." });
         return;

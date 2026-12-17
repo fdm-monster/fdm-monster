@@ -51,6 +51,7 @@ export class ApiKeyService extends BaseService(ApiKey, ApiKeyDto) implements IAp
     );
   }
 
+  // @ts-ignore
   async create(createdByUserId: number, label: string, roleIds: number[]): Promise<CreatedApiKeyDto> {
     const trimmed = label?.trim();
     if (!trimmed?.length) {
@@ -86,6 +87,7 @@ export class ApiKeyService extends BaseService(ApiKey, ApiKeyDto) implements IAp
     };
   }
 
+  // @ts-ignore
   async list(): Promise<ApiKeyDto[]> {
     const rows = await this.repository.find({ order: { createdAt: "DESC" } });
     return rows.map((r) => this.toDto(r));

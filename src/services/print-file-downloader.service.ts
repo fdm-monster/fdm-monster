@@ -152,7 +152,7 @@ export class PrintFileDownloaderService {
           // New file - analyze and store
           this.logger.log(`Analyzing downloaded file: ${job.fileName}`);
           const analysisResult = await this.fileAnalysisService.analyzeFile(tempPath);
-          metadata = analysisResult.metadata;
+          metadata = analysisResult.metadata as any;
           const thumbnails = analysisResult.thumbnails;
 
           this.logger.log(
