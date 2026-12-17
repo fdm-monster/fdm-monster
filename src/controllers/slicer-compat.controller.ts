@@ -83,7 +83,8 @@ export class SlicerCompatController {
       let thumbnails: any[] = [];
 
       try {
-        const analysisResult = await this.fileAnalysisService.analyzeFile(filePath);
+        // File guaranteed to exist
+        const analysisResult = await this.fileAnalysisService.analyzeFile(filePath!);
         metadata = analysisResult.metadata;
         thumbnails = analysisResult.thumbnails || [];
 

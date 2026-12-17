@@ -141,7 +141,8 @@ export class PrintFileDownloaderService {
             this.logger.log(
               `Duplicate file not analyzed - reusing storage ${existingJob.fileStorageId}, analyzing now`,
             );
-            const existingFilePath = this.fileStorageService.getFilePath(existingJob.fileStorageId);
+            // File guaranteed to exist
+            const existingFilePath = this.fileStorageService.getFilePath(existingJob.fileStorageId)!;
             const analysisResult = await this.fileAnalysisService.analyzeFile(existingFilePath);
             metadata = analysisResult.metadata;
             fileStorageId = existingJob.fileStorageId;

@@ -1,5 +1,6 @@
 import path from "node:path";
 import { BGCodeMetadata } from "@/entities/print-job.entity";
+import type { LoggerService } from "@/handlers/logger";
 import fs, { open } from "node:fs/promises";
 import {
   parseFileHeader,
@@ -17,6 +18,8 @@ import {
 } from "../bgcode/bgcode.types";
 import { processThumbnail } from "../bgcode/bgcode-thumbnail.parser";
 import { ParsedThumbnail } from "./parser.types";
+
+const MAX_THUMBNAIL_BYTES = 32 * 1024 * 1024;
 
 interface BGCodeParseResult {
   raw: {
@@ -36,6 +39,8 @@ interface BGCodeParseResult {
  * BGCode is a binary G-code format used by Prusa printers
  */
 export class BGCodeParser {
+  constructor(private readonly logger: LoggerService) {}
+
   async parse(filePath: string): Promise<BGCodeParseResult> {
     const stats = await fs.stat(filePath);
     const fileName = path.basename(filePath);
@@ -150,19 +155,27 @@ export class BGCodeParser {
     const thumbnailBlocks = blockHeaders.filter((b) => b.type === BgCodeBlockTypes.Thumbnail);
 
     for (const header of thumbnailBlocks) {
-      const parameters = header.parameters as BgCodeThumbnailParameters;
+      try {
+        const parameters = header.parameters as BgCodeThumbnailParameters;
 
-      const blockData = await getBlockData(fileHandle, header);
-      const imageData = decompressBlock(header.compression, blockData);
+        if (header.dataSize > MAX_THUMBNAIL_BYTES || header.uncompressedSize > MAX_THUMBNAIL_BYTES) {
+          throw new Error("BGCode thumbnail exceeds size limit");
+        }
 
-      const processed = processThumbnail(imageData, parameters);
+        const blockData = await getBlockData(fileHandle, header);
+        const imageData = decompressBlock(header.compression, blockData, MAX_THUMBNAIL_BYTES);
 
-      thumbnails.push({
-        width: parameters.width,
-        height: parameters.height,
-        format: processed.extension,
-        data: processed.data.toString("base64"),
-      });
+        const processed = processThumbnail(imageData, parameters);
+
+        thumbnails.push({
+          width: parameters.width,
+          height: parameters.height,
+          format: processed.extension,
+          data: processed.data.toString("base64"),
+        });
+      } catch (error) {
+        this.logger.warn(`Failed to process BGCode thumbnail at offset ${header.blockStartOffset}: ${error}`);
+      }
     }
 
     return thumbnails;

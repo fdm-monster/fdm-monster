@@ -256,6 +256,24 @@
         "code",
         "bug"
       ]
+    },
+    {
+      "login": "chepecarlos",
+      "name": "Jose Carlos Garcia Diaz",
+      "avatar_url": "https://avatars.githubusercontent.com/u/1410988?v=4",
+      "profile": "http://chepecarlos.com",
+      "contributions": [
+        "bug"
+      ]
+    },
+    {
+      "login": "ofri-peretz",
+      "name": "Ofri Peretz",
+      "avatar_url": "https://avatars.githubusercontent.com/u/22051969?v=4",
+      "profile": "https://github.com/ofri-peretz",
+      "contributions": [
+        "bug"
+      ]
     }
   ],
   "contributorsPerLine": 10,
