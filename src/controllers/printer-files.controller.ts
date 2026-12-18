@@ -60,8 +60,27 @@ export class PrinterFilesController {
     const { recursive: recursiveStr, startDir } = await validateInput(req.query, getFilesSchema);
     const recursive = recursiveStr === "true";
 
-    const files = await printerApi.getFiles(recursive, startDir);
+    const files = await this.getFilesWithRecursiveFallback(printerApi, recursive, startDir);
     res.send(files);
+  }
+
+  private async getFilesWithRecursiveFallback(printerApi: IPrinterApi, recursive: boolean, startDir?: string) {
+    try {
+      return await printerApi.getFiles(recursive, startDir);
+    } catch (error) {
+      if (!recursive || !this.isUnsupportedRecursiveError(error)) {
+        throw error;
+      }
+      this.logger.warn(
+        `Recursive listing unsupported for this printer. Falling back to non-recursive mode. ${errorSummary(error)}`,
+      );
+      return await printerApi.getFiles(false, startDir);
+    }
+  }
+
+  private isUnsupportedRecursiveError(error: unknown) {
+    const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+    return message.includes("recursive") && message.includes("not supported");
   }
 
   @POST()
