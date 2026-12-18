@@ -10,7 +10,7 @@ import { PrinterCache } from "@/state/printer.cache";
 import type { ILoggerFactory } from "@/handlers/logger-factory";
 import { LoggerService } from "@/handlers/logger";
 import { ParamId } from "@/middleware/param-converter.middleware";
-import { NotFoundException } from "@/exceptions/runtime.exceptions";
+import { ConflictException, NotFoundException } from "@/exceptions/runtime.exceptions";
 
 @route(AppConstants.apiRoute + "/print-queue")
 @before([authenticate(), authorizeRoles([ROLES.ADMIN, ROLES.OPERATOR])])
@@ -326,6 +326,10 @@ export class PrintQueueController {
         jobId,
       });
     } catch (error) {
+      if (error instanceof ConflictException) {
+        res.status(409).send({ error: "Printer is busy", message: error.message });
+        return;
+      }
       this.logger.error(`Failed to submit job ${jobId} to printer ${printerId}: ${error}`);
       res.status(500).send({
         error: "Failed to submit job to printer",
