@@ -61,6 +61,12 @@ export type SubscriptionType = IdleTimeoutObject &
   MotionReportObject &
   SystemStatsObject;
 
+/**
+ * Consecutive failed printer object queries (one every 15s) before the printer is reported as not responding.
+ * Some printers (Snapmaker U1) stop answering for a minute or two during their start calibration.
+ */
+export const MAX_QUERY_FAILURES_BEFORE_NO_RESPONSE = 3;
+
 export class MoonrakerWebsocketAdapter extends WebsocketRpcExtendedAdapter implements IWebsocketAdapter {
   readonly printerType = 1;
   socketState: SocketState = SOCKET_STATE.unopened;
@@ -74,6 +80,7 @@ export class MoonrakerWebsocketAdapter extends WebsocketRpcExtendedAdapter imple
   login: LoginDto;
   printerId?: number;
   refreshPrinterObjectsInterval?: NodeJS.Timeout;
+  consecutiveQueryFailures = 0;
   printerObjects: PrinterObjectsQueryDto<SubscriptionType | null> = {
     eventtime: null,
     status: null,
@@ -339,6 +346,7 @@ export class MoonrakerWebsocketAdapter extends WebsocketRpcExtendedAdapter imple
         query,
       );
       this.printerObjects = objects.data.result;
+      this.consecutiveQueryFailures = 0;
       this.setApiState(API_STATE.responding);
       return await this.emitCurrentEvent(this.printerObjects as PrinterObjectsQueryDto<SubscriptionType>);
     } catch (e) {
@@ -352,6 +360,14 @@ export class MoonrakerWebsocketAdapter extends WebsocketRpcExtendedAdapter imple
           this.printerObjects.status = null;
           this.printerObjects.eventtime = Date.now();
           return await this.emitCurrentEvent(this.printerObjects);
+        }
+        this.consecutiveQueryFailures++;
+        if (this.consecutiveQueryFailures < MAX_QUERY_FAILURES_BEFORE_NO_RESPONSE) {
+          // Likely transient (printer busy calibrating, network hiccup): keep the last known state for now
+          this.logger.warn(
+            `Could not update Moonraker printer objects (attempt ${this.consecutiveQueryFailures}/${MAX_QUERY_FAILURES_BEFORE_NO_RESPONSE}), keeping the last state`,
+          );
+          return;
         }
         this.logger.error("Could not update Moonraker printer objects due to a request error");
         this.setApiState(API_STATE.noResponse);
