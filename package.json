@@ -78,7 +78,7 @@
     "eventemitter2": "6.4.9",
     "express": "4.22.3",
     "form-data": "4.0.7",
-    "helmet": "8.3.1",
+    "helmet": "9.0.0",
     "js-yaml": "4.3.3",
     "jsonwebtoken": "9.0.3",
     "mqtt": "5.18.0",
