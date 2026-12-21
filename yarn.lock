@@ -1029,17 +1029,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@oxc-project/runtime@npm:=0.162.0":
-  version: 0.162.0
-  resolution: "@oxc-project/runtime@npm:0.162.0"
-  checksum: 10c0/345c8aac6bdf8e0eb58e3004fe7cd4dce1e20df35db9a26db3633044198da9e0c1b600474394d013dc702aa79abc0d872d9fcaf30450851e8c388724fac31a82
+"@oxc-project/runtime@npm:=0.163.0":
+  version: 0.163.0
+  resolution: "@oxc-project/runtime@npm:0.163.0"
+  checksum: 10c0/ccf9c160fab18ce742c054b95681fbbfa77c4fc1a98ae8be7afc5453a1d8479ef6ba8dcb5e627158c8354c73c05b5281049bfa4f7d0a8685ac081d2120354412
   languageName: node
   linkType: hard
 
-"@oxc-project/types@npm:=0.162.0":
-  version: 0.162.0
-  resolution: "@oxc-project/types@npm:0.162.0"
-  checksum: 10c0/c56abc0bb0c12f45d29451e95da4b3fe0e14a361d5b6ff4cdc7e3ad4aebf5a4c9e2a3f9ca1e412059b15c7e4ac7fa6f6c1d3bfafa49e9604c202eb34a90bbad3
+"@oxc-project/types@npm:=0.163.0":
+  version: 0.163.0
+  resolution: "@oxc-project/types@npm:0.163.0"
+  checksum: 10c0/3854c040638cf228a38c73fad3bb8822277ad6d2003d614a649f3664d7c7bbb93887b7e5b8084bff27156b726f6491c88dc53aacfd6e6d9cca24588f244fb778
   languageName: node
   linkType: hard
 
@@ -2414,58 +2414,58 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@voidzero-dev/vite-plus-darwin-arm64@npm:1.11.0":
-  version: 1.11.0
-  resolution: "@voidzero-dev/vite-plus-darwin-arm64@npm:1.11.0"
+"@voidzero-dev/vite-plus-darwin-arm64@npm:1.11.1":
+  version: 1.11.1
+  resolution: "@voidzero-dev/vite-plus-darwin-arm64@npm:1.11.1"
   conditions: os=darwin & cpu=arm64
   languageName: node
   linkType: hard
 
-"@voidzero-dev/vite-plus-darwin-x64@npm:1.11.0":
-  version: 1.11.0
-  resolution: "@voidzero-dev/vite-plus-darwin-x64@npm:1.11.0"
+"@voidzero-dev/vite-plus-darwin-x64@npm:1.11.1":
+  version: 1.11.1
+  resolution: "@voidzero-dev/vite-plus-darwin-x64@npm:1.11.1"
   conditions: os=darwin & cpu=x64
   languageName: node
   linkType: hard
 
-"@voidzero-dev/vite-plus-linux-arm64-gnu@npm:1.11.0":
-  version: 1.11.0
-  resolution: "@voidzero-dev/vite-plus-linux-arm64-gnu@npm:1.11.0"
+"@voidzero-dev/vite-plus-linux-arm64-gnu@npm:1.11.1":
+  version: 1.11.1
+  resolution: "@voidzero-dev/vite-plus-linux-arm64-gnu@npm:1.11.1"
   conditions: os=linux & cpu=arm64 & libc=glibc
   languageName: node
   linkType: hard
 
-"@voidzero-dev/vite-plus-linux-arm64-musl@npm:1.11.0":
-  version: 1.11.0
-  resolution: "@voidzero-dev/vite-plus-linux-arm64-musl@npm:1.11.0"
+"@voidzero-dev/vite-plus-linux-arm64-musl@npm:1.11.1":
+  version: 1.11.1
+  resolution: "@voidzero-dev/vite-plus-linux-arm64-musl@npm:1.11.1"
   conditions: os=linux & cpu=arm64 & libc=musl
   languageName: node
   linkType: hard
 
-"@voidzero-dev/vite-plus-linux-x64-gnu@npm:1.11.0":
-  version: 1.11.0
-  resolution: "@voidzero-dev/vite-plus-linux-x64-gnu@npm:1.11.0"
+"@voidzero-dev/vite-plus-linux-x64-gnu@npm:1.11.1":
+  version: 1.11.1
+  resolution: "@voidzero-dev/vite-plus-linux-x64-gnu@npm:1.11.1"
   conditions: os=linux & cpu=x64 & libc=glibc
   languageName: node
   linkType: hard
 
-"@voidzero-dev/vite-plus-linux-x64-musl@npm:1.11.0":
-  version: 1.11.0
-  resolution: "@voidzero-dev/vite-plus-linux-x64-musl@npm:1.11.0"
+"@voidzero-dev/vite-plus-linux-x64-musl@npm:1.11.1":
+  version: 1.11.1
+  resolution: "@voidzero-dev/vite-plus-linux-x64-musl@npm:1.11.1"
   conditions: os=linux & cpu=x64 & libc=musl
   languageName: node
   linkType: hard
 
-"@voidzero-dev/vite-plus-win32-arm64-msvc@npm:1.11.0":
-  version: 1.11.0
-  resolution: "@voidzero-dev/vite-plus-win32-arm64-msvc@npm:1.11.0"
+"@voidzero-dev/vite-plus-win32-arm64-msvc@npm:1.11.1":
+  version: 1.11.1
+  resolution: "@voidzero-dev/vite-plus-win32-arm64-msvc@npm:1.11.1"
   conditions: os=win32 & cpu=arm64
   languageName: node
   linkType: hard
 
-"@voidzero-dev/vite-plus-win32-x64-msvc@npm:1.11.0":
-  version: 1.11.0
-  resolution: "@voidzero-dev/vite-plus-win32-x64-msvc@npm:1.11.0"
+"@voidzero-dev/vite-plus-win32-x64-msvc@npm:1.11.1":
+  version: 1.11.1
+  resolution: "@voidzero-dev/vite-plus-win32-x64-msvc@npm:1.11.1"
   conditions: os=win32 & cpu=x64
   languageName: node
   linkType: hard
@@ -6940,12 +6940,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"vite-plus@npm:1.11.0":
-  version: 1.11.0
-  resolution: "vite-plus@npm:1.11.0"
+"vite-plus@npm:1.11.1":
+  version: 1.11.1
+  resolution: "vite-plus@npm:1.11.1"
   dependencies:
-    "@oxc-project/runtime": "npm:=0.162.0"
-    "@oxc-project/types": "npm:=0.162.0"
+    "@oxc-project/runtime": "npm:=0.163.0"
+    "@oxc-project/types": "npm:=0.163.0"
     "@oxlint/plugins": "npm:=1.98.0"
     "@vitest/browser": "npm:5.1.2"
     "@vitest/browser-preview": "npm:5.1.2"
@@ -6954,18 +6954,18 @@ __metadata:
     "@vitest/snapshot": "npm:5.1.2"
     "@vitest/spy": "npm:5.1.2"
     "@vitest/utils": "npm:5.1.2"
-    "@voidzero-dev/vite-plus-darwin-arm64": "npm:1.11.0"
-    "@voidzero-dev/vite-plus-darwin-x64": "npm:1.11.0"
-    "@voidzero-dev/vite-plus-linux-arm64-gnu": "npm:1.11.0"
-    "@voidzero-dev/vite-plus-linux-arm64-musl": "npm:1.11.0"
-    "@voidzero-dev/vite-plus-linux-x64-gnu": "npm:1.11.0"
-    "@voidzero-dev/vite-plus-linux-x64-musl": "npm:1.11.0"
-    "@voidzero-dev/vite-plus-win32-arm64-msvc": "npm:1.11.0"
-    "@voidzero-dev/vite-plus-win32-x64-msvc": "npm:1.11.0"
+    "@voidzero-dev/vite-plus-darwin-arm64": "npm:1.11.1"
+    "@voidzero-dev/vite-plus-darwin-x64": "npm:1.11.1"
+    "@voidzero-dev/vite-plus-linux-arm64-gnu": "npm:1.11.1"
+    "@voidzero-dev/vite-plus-linux-arm64-musl": "npm:1.11.1"
+    "@voidzero-dev/vite-plus-linux-x64-gnu": "npm:1.11.1"
+    "@voidzero-dev/vite-plus-linux-x64-musl": "npm:1.11.1"
+    "@voidzero-dev/vite-plus-win32-arm64-msvc": "npm:1.11.1"
+    "@voidzero-dev/vite-plus-win32-x64-msvc": "npm:1.11.1"
     oxfmt: "npm:=0.83.0"
     oxlint: "npm:=1.98.0"
     tsrs: "npm:=7.1.0-rc.5"
-    vite: "npm:@voidzero-dev/vite-plus-core@8.4.4000"
+    vite: "npm:@voidzero-dev/vite-plus-core@8.4.4001"
     vitest: "npm:5.1.2"
   peerDependencies:
     "@vitest/browser-playwright": 5.1.2
@@ -6999,23 +6999,23 @@ __metadata:
     vp: ./bin/vp
     vpr: ./bin/vpr
     vpx: ./bin/vpx
-  checksum: 10c0/c44fde4716b83a254950342067d59cc477b54025ed7d912509dd3af90a2f47823221ce289b270c3fec0bc4e95f8811533c89b69cb20baf7f6c95561cded770bc
+  checksum: 10c0/c6017dd30d3126613002c5e861d4821fe409d4e41bf9921fcc059f9004c515334dbdf5850aa94078ccea2347ade768eadfd4d8252ac8f820c309b4b24f0fe597
   languageName: node
   linkType: hard
 
-"vite@npm:@voidzero-dev/vite-plus-core@8.4.4000":
-  version: 8.4.4000
-  resolution: "@voidzero-dev/vite-plus-core@npm:8.4.4000"
+"vite@npm:@voidzero-dev/vite-plus-core@8.4.4001":
+  version: 8.4.4001
+  resolution: "@voidzero-dev/vite-plus-core@npm:8.4.4001"
   dependencies:
-    "@oxc-project/types": "npm:=0.162.0"
-    "@voidzero-dev/vite-plus-darwin-arm64": "npm:1.11.0"
-    "@voidzero-dev/vite-plus-darwin-x64": "npm:1.11.0"
-    "@voidzero-dev/vite-plus-linux-arm64-gnu": "npm:1.11.0"
-    "@voidzero-dev/vite-plus-linux-arm64-musl": "npm:1.11.0"
-    "@voidzero-dev/vite-plus-linux-x64-gnu": "npm:1.11.0"
-    "@voidzero-dev/vite-plus-linux-x64-musl": "npm:1.11.0"
-    "@voidzero-dev/vite-plus-win32-arm64-msvc": "npm:1.11.0"
-    "@voidzero-dev/vite-plus-win32-x64-msvc": "npm:1.11.0"
+    "@oxc-project/types": "npm:=0.163.0"
+    "@voidzero-dev/vite-plus-darwin-arm64": "npm:1.11.1"
+    "@voidzero-dev/vite-plus-darwin-x64": "npm:1.11.1"
+    "@voidzero-dev/vite-plus-linux-arm64-gnu": "npm:1.11.1"
+    "@voidzero-dev/vite-plus-linux-arm64-musl": "npm:1.11.1"
+    "@voidzero-dev/vite-plus-linux-x64-gnu": "npm:1.11.1"
+    "@voidzero-dev/vite-plus-linux-x64-musl": "npm:1.11.1"
+    "@voidzero-dev/vite-plus-win32-arm64-msvc": "npm:1.11.1"
+    "@voidzero-dev/vite-plus-win32-x64-msvc": "npm:1.11.1"
     fsevents: "npm:~2.3.3"
     lightningcss: "npm:^1.33.0"
     napi-windows-process-start-time: "npm:^0.1.0"
@@ -7105,7 +7105,7 @@ __metadata:
       optional: true
     yaml:
       optional: true
-  checksum: 10c0/88e7c616e94c5a2b847ee2876e982435f7866ab9fee7cffa5c0f41af1c9a8b3f400753c4a52e1086a19d9ca4d3875f62950a0a1eab34fbdf3948dcccf9c53f40
+  checksum: 10c0/72b449ea60f92c76ef97b18e17acffb4b7af15b0aa9b560f80e8e172bbb329741dee33660bbe4eb25b33edb4ac304d748bf5c82ca4ffa6c029c0c40065ce8079
   languageName: node
   linkType: hard
 
