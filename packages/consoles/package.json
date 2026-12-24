@@ -23,7 +23,7 @@
     "dotenv": "18.0.10",
     "express": "4.22.3",
     "ftp-srv": "4.6.3",
-    "mqtt": "5.18.0",
+    "mqtt": "5.18.1",
     "multer": "2.5.0",
     "selfsigned": "5.5.0",
     "typeorm": "0.3.31",
