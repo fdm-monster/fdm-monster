@@ -81,7 +81,7 @@
     "helmet": "9.0.0",
     "js-yaml": "4.3.3",
     "jsonwebtoken": "9.0.3",
-    "mqtt": "5.18.0",
+    "mqtt": "5.18.1",
     "multer": "2.5.0",
     "octokit": "5.0.7",
     "passport": "0.7.0",
