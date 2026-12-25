@@ -597,6 +597,68 @@ describe("PrintQueueController", () => {
     });
   });
 
+  describe("POST /print-queue/:printerId/copies/:jobId - Add copies", () => {
+    const createQueuedJob = async (printerId: number, name: string) => {
+      const job = await printJobService.createPendingJob(printerId, name, {
+        fileName: name,
+        fileFormat: "gcode",
+      } as any);
+      job.fileStorageId = "copies-file";
+      await printJobService.printJobRepository.save(job);
+      await printQueueService.addToQueue(printerId, job.id);
+      return job;
+    };
+
+    it("adds copies right after the queued job, with the same file", async () => {
+      const printer = await createTestPrinter(testRequest);
+      const first = await createQueuedJob(printer.id, "copies-a.gcode");
+      const last = await createQueuedJob(printer.id, "copies-b.gcode");
+
+      const res = await testRequest.post(`${baseRoute}/${printer.id}/copies/${first.id}`).send({ count: 2 });
+
+      expect(res.status).toBe(200);
+      expect(res.body.jobIds).toHaveLength(2);
+      const queue = await printQueueService.getQueue(printer.id);
+      expect(queue.map((j) => j.fileName)).toEqual([
+        "copies-a.gcode",
+        "copies-a.gcode",
+        "copies-a.gcode",
+        "copies-b.gcode",
+      ]);
+      expect(queue.map((j) => j.queuePosition)).toEqual([0, 1, 2, 3]);
+      const copy = await printJobService.printJobRepository.findOne({ where: { id: res.body.jobIds[0] } });
+      expect(copy?.fileStorageId).toBe("copies-file");
+      expect(copy?.status).toBe("QUEUED");
+      expect(last.id).not.toBe(copy?.id);
+    });
+
+    it("adds one copy by default and appends when the job is not queued on that printer", async () => {
+      const printer = await createTestPrinter(testRequest);
+      const other = await createTestPrinter(testRequest);
+      const job = await createQueuedJob(printer.id, "copies-other.gcode");
+
+      const res = await testRequest.post(`${baseRoute}/${other.id}/copies/${job.id}`);
+
+      expect(res.status).toBe(200);
+      const queue = await printQueueService.getQueue(other.id);
+      expect(queue.map((j) => j.fileName)).toEqual(["copies-other.gcode"]);
+      expect((await printQueueService.getQueue(printer.id)).length).toBe(1);
+    });
+
+    it("rejects an invalid number of copies and unknown jobs", async () => {
+      const printer = await createTestPrinter(testRequest);
+      const job = await createQueuedJob(printer.id, "copies-invalid.gcode");
+
+      expect((await testRequest.post(`${baseRoute}/${printer.id}/copies/${job.id}`).send({ count: 0 })).status).toBe(
+        400,
+      );
+      expect((await testRequest.post(`${baseRoute}/${printer.id}/copies/${job.id}`).send({ count: 51 })).status).toBe(
+        400,
+      );
+      expect((await testRequest.post(`${baseRoute}/${printer.id}/copies/999999`).send({ count: 1 })).status).toBe(404);
+    });
+  });
+
   describe("POST /print-queue/:printerId/submit/:jobId - Submit to Printer", () => {
     it("should submit job directly to printer", async () => {
       const printer = await createTestPrinter(testRequest);
