@@ -16,6 +16,7 @@ import { IRoleService } from "@/services/interfaces/role-service.interface";
 
 const defaultRoute = `${AppConstants.apiRoute}/user`;
 const profileRoute = `${defaultRoute}/profile`;
+const profileLanguageRoute = `${defaultRoute}/profile/language`;
 const rolesRoute = `${defaultRoute}/roles`;
 const getRoute = (id: number) => `${defaultRoute}/${id}`;
 const changeUsernameRoute = (id: number) => `${defaultRoute}/${id}/change-username`;
@@ -51,6 +52,41 @@ describe(UserController.name, () => {
     const response = await request.get(profileRoute).set("Authorization", `Bearer ${token}`).send();
     expectOkResponse(response);
     expect(response.body.username).toBeTruthy();
+  });
+
+  it("profile language defaults to null and can be set and reset by the user", async () => {
+    await container.resolve<SettingsStore>(DITokens.settingsStore).setLoginRequired(true);
+    const { token } = await loginTestUser(request, "test123456");
+    const auth = (r: any) => r.set("Authorization", `Bearer ${token}`);
+
+    const initial = await auth(request.get(profileRoute)).send();
+    expectOkResponse(initial);
+    expect(initial.body.language).toBeNull();
+
+    const set = await auth(request.post(profileLanguageRoute)).send({ language: "es" });
+    expectOkResponse(set);
+    expect(set.body.language).toBe("es");
+    expect((await auth(request.get(profileRoute)).send()).body.language).toBe("es");
+
+    const regional = await auth(request.post(profileLanguageRoute)).send({ language: "pt-BR" });
+    expect(regional.body.language).toBe("pt-BR");
+
+    const reset = await auth(request.post(profileLanguageRoute)).send({ language: null });
+    expectOkResponse(reset);
+    expect(reset.body.language).toBeNull();
+  });
+
+  it("rejects invalid profile languages", async () => {
+    await container.resolve<SettingsStore>(DITokens.settingsStore).setLoginRequired(true);
+    const { token } = await loginTestUser(request, "test123456");
+
+    for (const language of ["español", "ES", "es_ES", "", "../etc"]) {
+      const response = await request
+        .post(profileLanguageRoute)
+        .set("Authorization", `Bearer ${token}`)
+        .send({ language });
+      expect(response.statusCode).toBe(400);
+    }
   });
 
   it("GET roles", async () => {
