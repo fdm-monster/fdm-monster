@@ -365,7 +365,7 @@ __metadata:
     express: "npm:4.22.3"
     form-data: "npm:4.0.7"
     helmet: "npm:9.0.0"
-    js-yaml: "npm:4.3.3"
+    js-yaml: "npm:5.6.1"
     jsonwebtoken: "npm:9.0.3"
     mqtt: "npm:5.18.1"
     multer: "npm:2.5.0"
@@ -2610,10 +2610,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"argparse@npm:^2.0.1":
-  version: 2.0.1
-  resolution: "argparse@npm:2.0.1"
-  checksum: 10c0/c5640c2d89045371c7cedd6a70212a04e360fd34d6edeae32f6952c63949e3525ea77dbec0289d8213a99bbaeab5abfa860b5c12cf88a2e6cf8106e90dd27a7e
+"argparse@npm:^3.0.3":
+  version: 3.0.5
+  resolution: "argparse@npm:3.0.5"
+  checksum: 10c0/8f2b05d17ebe7e8a45efdc95153ff34934945dc69d095e02af71670f8adcfd820f48a3dbb7512529c8a3e0abcf53b3373d4f4cfa9234a8b14aa7935770bba27d
   languageName: node
   linkType: hard
 
@@ -4444,14 +4444,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"js-yaml@npm:4.3.3":
-  version: 4.3.3
-  resolution: "js-yaml@npm:4.3.3"
+"js-yaml@npm:5.6.1":
+  version: 5.6.1
+  resolution: "js-yaml@npm:5.6.1"
   dependencies:
-    argparse: "npm:^2.0.1"
+    argparse: "npm:^3.0.3"
   bin:
-    js-yaml: bin/js-yaml.js
-  checksum: 10c0/263e4a8fbb922b005e4a5bd171b5695e3fb3e1f689b9cb63cbf07a004289a37ce4dcdd3e5b2a414fbf00d29d2be5734484598dfb4c50235622d71b08b9bc0894
+    js-yaml: bin/js-yaml.mjs
+  checksum: 10c0/6b73683797aa43b6cc2aacbf6ab1fb1e3e59d9731ebf83d516921ccb2c5b05f19d4ccd296be8b2d3a70d517182cf68acb69a995bc1925cdf284442b16da36fc9
   languageName: node
   linkType: hard
 
