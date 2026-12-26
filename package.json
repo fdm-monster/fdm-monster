@@ -66,7 +66,7 @@
     "awilix": "14.0.2",
     "awilix-express": "11.0.2",
     "axios": "1.23.0",
-    "basic-ftp": "6.2.6",
+    "basic-ftp": "6.2.8",
     "bcryptjs": "3.0.3",
     "better-sqlite3": "12.11.1",
     "class-validator": "0.15.1",
