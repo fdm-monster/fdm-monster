@@ -312,10 +312,13 @@ export class PrintJobController {
       // Failure compensation job entity
       if (analysisStarted) {
         try {
-          await this.printJobService.printJobRepository.update(jobId, {
-            analysisState: "FAILED",
-            statusReason: `Analysis failed: ${error instanceof Error ? error.message : "Unknown error"}`,
-          });
+          await this.printJobService.printJobRepository.update(
+            { id: jobId, analysisState: "ANALYZING" },
+            {
+              analysisState: "FAILED",
+              statusReason: `Analysis failed: ${error instanceof Error ? error.message : "Unknown error"}`,
+            },
+          );
         } catch (updateError) {
           this.logger.error(`Failed to mark re-analysis as failed for job ${jobId}: ${updateError}`);
         }
