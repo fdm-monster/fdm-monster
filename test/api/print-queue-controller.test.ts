@@ -1,3 +1,4 @@
+import { PrinterEventsCache } from "@/state/printer-events.cache";
 import { setupTestApp } from "../test-server";
 import { createTestPrinter } from "./test-data/create-printer";
 import { DITokens } from "@/container.tokens";
@@ -9,6 +10,7 @@ import { asValue } from "awilix";
 import { Readable } from "node:stream";
 
 describe("PrintQueueController", () => {
+  let printerEventsCache: PrinterEventsCache;
   let testRequest: any;
   let printJobService: PrintJobService;
   let printQueueService: PrintQueueService;
@@ -48,6 +50,7 @@ describe("PrintQueueController", () => {
     printJobService = container.resolve<PrintJobService>(DITokens.printJobService);
     printQueueService = container.resolve<PrintQueueService>(DITokens.printQueueService);
     fileStorageService = container.resolve<FileStorageService>(DITokens.fileStorageService);
+    printerEventsCache = container.resolve<PrinterEventsCache>(DITokens.printerEventsCache);
   });
 
   describe("GET /print-queue - Global Queue", () => {
@@ -690,6 +693,26 @@ describe("PrintQueueController", () => {
       const updatedJob = await printJobService.printJobRepository.findOne({ where: { id: job.id } });
       expect(updatedJob?.queuePosition).toBeNull();
       expect(["PRINTING"]).toContain(updatedJob?.status);
+    });
+
+    it("should refuse to submit while the printer is printing", async () => {
+      const printer = await createTestPrinter(testRequest);
+      const job = await printJobService.createPendingJob(printer.id, "test-submit-busy.gcode", {
+        fileName: "test-submit-busy.gcode",
+        fileFormat: "gcode",
+      } as any);
+      await printQueueService.addToQueue(printer.id, job.id);
+      await printerEventsCache.setEvent(printer.id, "current", { state: { flags: { printing: true } } });
+
+      const res = await testRequest
+        .post(`${baseRoute}/${printer.id}/submit/${job.id}`)
+        .set("Accept", "application/json");
+
+      expect(res.status).toBe(409);
+      expect(res.body.message).toContain("already printing");
+      const unchanged = await printJobService.printJobRepository.findOne({ where: { id: job.id } });
+      expect(unchanged?.queuePosition).not.toBeNull();
+      expect(unchanged?.status).not.toBe("PRINTING");
     });
 
     it("should validate printer ID and job ID", async () => {
