@@ -427,7 +427,7 @@ export class FileStorageService implements IFileStorageService {
 
           files.push({
             fileStorageId: fileId,
-            fileName: metadata?._fileName || file,
+            fileName: metadata?._originalFileName || file,
             fileFormat: subdir,
             fileSize: stats.size,
             fileHash: metadata?._fileHash || "",
