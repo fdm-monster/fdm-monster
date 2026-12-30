@@ -32,6 +32,7 @@ export class UserService extends BaseService(User, UserDto) implements IUserServ
       username: user.username,
       needsPasswordChange: user.needsPasswordChange,
       roles: this.roleService.roleIdsToRoleNames(roleIds),
+      language: user.language ?? null,
     };
   }
 
@@ -113,6 +114,12 @@ export class UserService extends BaseService(User, UserDto) implements IUserServ
     const roleIds = roles.map((roleName) => this.roleService.getRoleByName(roleName).id);
     await this.userRoleService.setUserRoles(userId, roleIds);
     return await this.get(userId);
+  }
+
+  async setLanguageById(userId: number, language: string | null): Promise<User> {
+    const user = await this.getUser(userId);
+    if (!user) throw new NotFoundException("User not found");
+    return await this.update(userId, { language });
   }
 
   async setVerifiedById(userId: number, isVerified: boolean): Promise<void> {

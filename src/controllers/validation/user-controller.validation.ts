@@ -24,6 +24,15 @@ export const setUserRolesSchema = z.object({
   roles: z.array(roleNameSchema),
 });
 
+// Language tag of the UI translation ("es", "en", "pt-BR"); null resets to the browser language.
+// The server does not keep a list of languages: adding one only requires a client translation file.
+export const userLanguageSchema = z.object({
+  language: z
+    .string()
+    .regex(/^[a-z]{2,3}(-[A-Z]{2})?$/, "language must be a language tag like 'es' or 'pt-BR'")
+    .nullable(),
+});
+
 export const usernameSchema = z.object({
   username: z.string().min(AppConstants.DEFAULT_USERNAME_MINLEN).nonempty(),
 });
