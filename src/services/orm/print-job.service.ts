@@ -153,6 +153,9 @@ export class PrintJobService implements IPrintJobService {
 
     job.metadata = metadata;
     job.analysisState = "ANALYZED";
+    if (job.statusReason?.startsWith("Analysis failed:")) {
+      job.statusReason = null;
+    }
     job.analyzedAt = new Date();
     // Status remains unchanged - analysis state is separate from job status
     job.fileFormat = metadata.fileFormat;

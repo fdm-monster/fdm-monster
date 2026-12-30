@@ -40,6 +40,57 @@ describe("PrintJobController", () => {
     expect(typeof res.body.pages).toBe("number");
   });
 
+  it("marks re-analysis as failed when metadata persistence fails", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "fdmm-reanalysis-metadata-"));
+    const file = path.join(dir, "metadata-failure.gcode");
+    const getFilePath = vi.spyOn(fileStorageService, "getFilePath").mockReturnValue(file);
+    const analyzeFile = vi.spyOn(fileAnalysisService, "analyzeFile").mockResolvedValue({
+      metadata: { fileName: "metadata-failure.gcode", fileFormat: "gcode" } as PrintJobMetadata,
+      thumbnails: [],
+    });
+    const saveMetadata = vi
+      .spyOn(fileStorageService, "saveMetadata")
+      .mockRejectedValue(new Error("metadata write failed"));
+
+    try {
+      await writeFile(file, "G1 X1");
+      const printer = await createTestPrinter(testRequest);
+      const job = await printJobService.markStarted(printer.id, "metadata-failure.gcode");
+      job.fileStorageId = "metadata-failure";
+      await printJobService.printJobRepository.save(job);
+
+      const response = await testRequest.post(`${baseRoute}/${job.id}/re-analyze`).set("Accept", "application/json");
+      expect(response.status).toBe(500);
+      const updatedJob = await printJobService.printJobRepository.findOne({ where: { id: job.id } });
+      expect(updatedJob?.analysisState).toBe("FAILED");
+      expect(updatedJob?.statusReason).toBe("Analysis failed: metadata write failed");
+    } finally {
+      getFilePath.mockRestore();
+      analyzeFile.mockRestore();
+      saveMetadata.mockRestore();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    ["Analysis failed: older attempt", null],
+    ["Thermal runaway", "Thermal runaway"],
+  ])("handles status reason %s after a successful re-analysis", async (statusReason, expected) => {
+    const printer = await createTestPrinter(testRequest);
+    const job = await printJobService.markStarted(printer.id, "status-reason.gcode");
+    job.statusReason = statusReason;
+    await printJobService.printJobRepository.save(job);
+
+    await printJobService.handleFileAnalyzed(job.id, {
+      fileName: job.fileName,
+      fileFormat: "gcode",
+    } as PrintJobMetadata);
+
+    const updatedJob = await printJobService.printJobRepository.findOneByOrFail({ id: job.id });
+    expect(updatedJob.analysisState).toBe("ANALYZED");
+    expect(updatedJob.statusReason).toBe(expected);
+  });
+
   it("marks re-analysis as failed when an unsupported thumbnail is provided", async () => {
     const dir = await mkdtemp(path.join(tmpdir(), "fdmm-reanalysis-"));
     const file = path.join(dir, "unsupported-version.bgcode");
