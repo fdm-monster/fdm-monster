@@ -11,6 +11,7 @@ import { PrinterSocketStore } from "@/state/printer-socket.store";
 import { SOCKET_STATE } from "@/shared/dtos/socket-state.type";
 import { API_STATE } from "@/shared/dtos/api-state.type";
 import { captureException } from "@sentry/node";
+import { BadRequestException, NotFoundException } from "@/exceptions/runtime.exceptions";
 
 export interface QueuedJob {
   id: number;
@@ -24,6 +25,8 @@ export interface QueuedJob {
 
 export interface IPrintQueueService {
   addToQueue(printerId: number, jobId: number, position?: number): Promise<void>;
+
+  addCopiesToQueue(printerId: number, jobId: number, count?: number): Promise<number[]>;
 
   removeFromQueue(jobId: number): Promise<void>;
 
@@ -43,6 +46,8 @@ export interface IPrintQueueService {
 /**
  * Simplified service for managing print job queues per printer
  */
+export const MAX_QUEUE_COPIES = 50;
+
 export class PrintQueueService implements IPrintQueueService {
   printJobRepository: Repository<PrintJob>;
   printerRepository: Repository<Printer>;
@@ -131,6 +136,53 @@ export class PrintQueueService implements IPrintQueueService {
       jobId,
       position: job.queuePosition,
     });
+  }
+
+  /**
+   * Adds `count` copies of a job (same file and metadata) to a printer queue. When the job is queued on that printer
+   * the copies go right after it, otherwise at the end. Every copy is its own job, like queueing the file again.
+   *
+   * @returns the ids of the new jobs
+   */
+  async addCopiesToQueue(printerId: number, jobId: number, count = 1): Promise<number[]> {
+    if (!Number.isInteger(count) || count < 1 || count > MAX_QUEUE_COPIES) {
+      throw new BadRequestException(`Copies must be a whole number between 1 and ${MAX_QUEUE_COPIES}`);
+    }
+    const source = await this.printJobRepository.findOne({ where: { id: jobId } });
+    if (!source) {
+      throw new NotFoundException(`Print job ${jobId} not found`);
+    }
+    const printer = await this.printerRepository.findOne({ where: { id: printerId } });
+    if (!printer) {
+      throw new NotFoundException(`Printer ${printerId} not found`);
+    }
+
+    let position =
+      source.printerId === printerId && source.queuePosition !== null ? source.queuePosition + 1 : undefined;
+    const ids: number[] = [];
+    for (let i = 0; i < count; i++) {
+      const copy = await this.printJobRepository.save(
+        this.printJobRepository.create({
+          printerId,
+          printerName: printer.name,
+          fileName: source.fileName,
+          fileFormat: source.fileFormat,
+          fileSize: source.fileSize,
+          fileHash: source.fileHash,
+          fileStorageId: source.fileStorageId,
+          metadata: source.metadata,
+          analysisState: source.analysisState,
+          analyzedAt: source.analyzedAt,
+          status: "PENDING",
+        }),
+      );
+      await this.addToQueue(printerId, copy.id, position);
+      if (position !== undefined) position++;
+      ids.push(copy.id);
+    }
+
+    this.logger.log(`Added ${count} copies of job ${jobId} to printer ${printerId} queue`);
+    return ids;
   }
 
   async removeFromQueue(jobId: number): Promise<void> {
