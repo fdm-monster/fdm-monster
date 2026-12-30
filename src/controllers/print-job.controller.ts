@@ -287,8 +287,6 @@ export class PrintJobController {
         this.logger.log(`Saved ${thumbnailMetadata.length} thumbnail(s) for job ${jobId}`);
       }
 
-      await this.printJobService.handleFileAnalyzed(jobId, metadata, thumbnails);
-
       const fileHash = job.fileHash || undefined;
       await this.fileStorageService.saveMetadata(
         job.fileStorageId,
@@ -297,6 +295,9 @@ export class PrintJobController {
         job.fileName,
         thumbnailMetadata,
       );
+
+      // Last, so that a failure in any step above still finds the job in ANALYZING
+      await this.printJobService.handleFileAnalyzed(jobId, metadata, thumbnails);
 
       this.logger.log(`Successfully re-analyzed job ${jobId}`);
 
@@ -312,10 +313,13 @@ export class PrintJobController {
       // Failure compensation job entity
       if (analysisStarted) {
         try {
-          await this.printJobService.printJobRepository.update(jobId, {
-            analysisState: "FAILED",
-            statusReason: `Analysis failed: ${error instanceof Error ? error.message : "Unknown error"}`,
-          });
+          await this.printJobService.printJobRepository.update(
+            { id: jobId, analysisState: "ANALYZING" },
+            {
+              analysisState: "FAILED",
+              statusReason: `Analysis failed: ${error instanceof Error ? error.message : "Unknown error"}`,
+            },
+          );
         } catch (updateError) {
           this.logger.error(`Failed to mark re-analysis as failed for job ${jobId}: ${updateError}`);
         }

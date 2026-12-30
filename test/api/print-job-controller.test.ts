@@ -2,7 +2,9 @@ import { setupTestApp } from "../test-server";
 import { createTestPrinter } from "./test-data/create-printer";
 import { DITokens } from "@/container.tokens";
 import { PrintJobService } from "@/services/orm/print-job.service";
+import { FileAnalysisService } from "@/services/file-analysis.service";
 import { FileStorageService } from "@/services/file-storage.service";
+import type { PrintJobMetadata } from "@/entities/print-job.entity";
 import { AppConstants } from "@/server.constants";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -11,6 +13,7 @@ import path from "node:path";
 describe("PrintJobController", () => {
   let testRequest: any;
   let printJobService: PrintJobService;
+  let fileAnalysisService: FileAnalysisService;
   let fileStorageService: FileStorageService;
   const baseRoute = `${AppConstants.apiRoute}/print-jobs`;
 
@@ -18,6 +21,7 @@ describe("PrintJobController", () => {
     const { request, container } = await setupTestApp(false, undefined, true, false);
     testRequest = request;
     printJobService = container.resolve<PrintJobService>(DITokens.printJobService);
+    fileAnalysisService = container.resolve<FileAnalysisService>(DITokens.fileAnalysisService);
     fileStorageService = container.resolve<FileStorageService>(DITokens.fileStorageService);
   });
 
@@ -34,6 +38,57 @@ describe("PrintJobController", () => {
     expect(Array.isArray(res.body.items)).toBe(true);
     expect(typeof res.body.count).toBe("number");
     expect(typeof res.body.pages).toBe("number");
+  });
+
+  it("marks re-analysis as failed when metadata persistence fails", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "fdmm-reanalysis-metadata-"));
+    const file = path.join(dir, "metadata-failure.gcode");
+    const getFilePath = vi.spyOn(fileStorageService, "getFilePath").mockReturnValue(file);
+    const analyzeFile = vi.spyOn(fileAnalysisService, "analyzeFile").mockResolvedValue({
+      metadata: { fileName: "metadata-failure.gcode", fileFormat: "gcode" } as PrintJobMetadata,
+      thumbnails: [],
+    });
+    const saveMetadata = vi
+      .spyOn(fileStorageService, "saveMetadata")
+      .mockRejectedValue(new Error("metadata write failed"));
+
+    try {
+      await writeFile(file, "G1 X1");
+      const printer = await createTestPrinter(testRequest);
+      const job = await printJobService.markStarted(printer.id, "metadata-failure.gcode");
+      job.fileStorageId = "metadata-failure";
+      await printJobService.printJobRepository.save(job);
+
+      const response = await testRequest.post(`${baseRoute}/${job.id}/re-analyze`).set("Accept", "application/json");
+      expect(response.status).toBe(500);
+      const updatedJob = await printJobService.printJobRepository.findOne({ where: { id: job.id } });
+      expect(updatedJob?.analysisState).toBe("FAILED");
+      expect(updatedJob?.statusReason).toBe("Analysis failed: metadata write failed");
+    } finally {
+      getFilePath.mockRestore();
+      analyzeFile.mockRestore();
+      saveMetadata.mockRestore();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    ["Analysis failed: older attempt", null],
+    ["Thermal runaway", "Thermal runaway"],
+  ])("handles status reason %s after a successful re-analysis", async (statusReason, expected) => {
+    const printer = await createTestPrinter(testRequest);
+    const job = await printJobService.markStarted(printer.id, "status-reason.gcode");
+    job.statusReason = statusReason;
+    await printJobService.printJobRepository.save(job);
+
+    await printJobService.handleFileAnalyzed(job.id, {
+      fileName: job.fileName,
+      fileFormat: "gcode",
+    } as PrintJobMetadata);
+
+    const updatedJob = await printJobService.printJobRepository.findOneByOrFail({ id: job.id });
+    expect(updatedJob.analysisState).toBe("ANALYZED");
+    expect(updatedJob.statusReason).toBe(expected);
   });
 
   it("marks re-analysis as failed when an unsupported thumbnail is provided", async () => {
@@ -68,6 +123,49 @@ describe("PrintJobController", () => {
     } finally {
       getFilePath.mockRestore();
       await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps a newer successful re-analysis when an older attempt fails", async () => {
+    const printer = await createTestPrinter(testRequest);
+    const job = await printJobService.markStarted(printer.id, "overlapping-analysis.gcode");
+    job.fileStorageId = "overlapping-analysis";
+    await printJobService.printJobRepository.save(job);
+
+    const metadata = { fileName: job.fileName, fileFormat: "gcode" } as PrintJobMetadata;
+    const firstStarted = Promise.withResolvers<void>();
+    const firstAnalysis = Promise.withResolvers<void>();
+    const analyzeFile = vi
+      .spyOn(fileAnalysisService, "analyzeFile")
+      .mockImplementationOnce(async () => {
+        firstStarted.resolve();
+        await firstAnalysis.promise;
+        throw new Error("older analysis failed");
+      })
+      .mockResolvedValueOnce({ metadata, thumbnails: [] });
+    const getFilePath = vi.spyOn(fileStorageService, "getFilePath").mockReturnValue("/fake/overlapping-analysis.gcode");
+    const saveMetadata = vi.spyOn(fileStorageService, "saveMetadata").mockResolvedValue(undefined);
+
+    try {
+      const olderRequest = testRequest.post(`${baseRoute}/${job.id}/re-analyze`).set("Accept", "application/json");
+      const olderResponse = olderRequest.then((response: { status: number }) => response);
+      await firstStarted.promise;
+
+      const newerResponse = await testRequest
+        .post(`${baseRoute}/${job.id}/re-analyze`)
+        .set("Accept", "application/json");
+      expect(newerResponse.status).toBe(200);
+
+      firstAnalysis.resolve();
+      const olderResult = await olderResponse;
+      expect(olderResult.status).toBe(500);
+
+      const updatedJob = await printJobService.printJobRepository.findOne({ where: { id: job.id } });
+      expect(updatedJob?.analysisState).toBe("ANALYZED");
+    } finally {
+      analyzeFile.mockRestore();
+      getFilePath.mockRestore();
+      saveMetadata.mockRestore();
     }
   });
 
