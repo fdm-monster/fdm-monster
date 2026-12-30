@@ -63,6 +63,8 @@ export interface BaseMetadata {
 
   // Printer/Slicer info (single or array for MMU)
   filamentType: string | string[] | null;
+  // Colors ("#RRGGBB") of the filaments used by the print, in slot order. Unused MMU/AMS slots are left out.
+  filamentColors?: string[] | null;
   printerModel: string | null;
   slicerVersion: string | null;
   maxLayerZ: number | null;
@@ -97,6 +99,7 @@ export interface ThreeMFMetadata extends BaseMetadata {
     gcodePrintTimeSeconds: number | null;
     filamentUsedGrams: number | null;
     totalLayers: number | null;
+    filamentColors?: string[] | null;
     objects: Array<{
       name: string;
       bbox?: number[];
